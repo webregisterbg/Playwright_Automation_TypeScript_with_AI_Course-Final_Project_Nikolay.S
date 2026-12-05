@@ -3,7 +3,7 @@ import { expect, test } from '../../fixtures';
 import { expectedSummary } from '../../test-data/business-rules';
 import { invalidShippingUiCases } from '../../test-data/checkout-validation-cases';
 import { buildShipping } from '../../test-data/factories';
-import { formatEuro } from '../../utils/money';
+import { formatEuro } from '../../helpers/money';
 
 test.describe('Checkout', () => {
 	test('D1 @smoke end-to-end: catalog -> cart -> checkout -> confirmation with items, total and address', async ({

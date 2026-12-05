@@ -1,6 +1,6 @@
 // Order history in the browser: business cases E1-E4. Orders are placed through the API.
 import { expect, test } from '../../fixtures';
-import { formatEuro, toCents } from '../../utils/money';
+import { formatEuro, toCents } from '../../helpers/money';
 
 test.describe('Orders', () => {
 	test('E1 @smoke "My orders" lists my orders newest first, with status and total', async ({

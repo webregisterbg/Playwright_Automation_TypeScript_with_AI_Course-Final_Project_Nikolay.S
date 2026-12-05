@@ -56,7 +56,6 @@ PowerShell syntax for variables: `$env:PORT = '4000'; npm run test:final`.
 
 ```
 config/env.ts            URLs, port, admin account and performance budgets: the ONLY place for them
-utils/money.ts           cents <-> "€x.yy" (expected money values are computed in whole cents)
 test-data/               business rules and data-driven tables (with explicit expected values)
   business-rules.ts        shipping fee, free-shipping threshold, promo codes, genres, expectedSummary()
   factories.ts             buildCustomer / buildBook / buildShipping: unique data on every call
@@ -73,7 +72,7 @@ fixtures/                Playwright fixtures (test.extend)
   api.fixture.ts           guestApi, admin, customer, createCustomer, books, shop, testData (cleanup)
   ui.fixture.ts            page objects, signedInCustomer, signedInAdmin, openBrowserAs (second browser)
   support/                 sessions, TestDataRegistry, BookFactory, ShopHelper
-helpers/                 assertion helpers for API tests, statistics for performance tests, order checks
+helpers/                 money in cents <-> "€x.yy", API assertions, performance statistics, order checks
 tests/
   api/                     API tests                      -> project "api" (run once)
   security/*.api.spec.ts   API security tests             -> project "api"
@@ -92,10 +91,10 @@ Tests import only from `fixtures`: `import { test, expect } from '../../fixtures
 | **Slow setup through the UI** | Only the behaviour under test is clicked. The admin **logs in once per worker** (worker-scoped fixture). Customers log in through the API and the token is **written into the browser's localStorage** exactly where `app.js` keeps it (`signedInCustomer`, `signedInAdmin`, `openBrowserAs`). Carts and orders are prepared with `shop.fillCart()` / `shop.placeOrder()` through the API. The login and register forms are used only by the tests about login and registration. |
 | **Repeated steps and selectors** | Page objects hold every locator (labels, roles, `data-testid`s, `aria-label`s from the app) and business actions such as `checkout.placeOrder(shipping)`. Typed clients hold every endpoint. Fixtures hand both to the tests ready to use, so one UI change means editing one page object. |
 | **Cleanup** | The `testData` registry remembers every book and order a test created. After the test it **first cancels the test's orders that are still `placed`** (which puts the books back in stock), **then deletes the test's books** (which also removes them from every cart). Expected leftovers (409 already cancelled, 404 already deleted, 401 the customer logged out) are tolerated; anything else fails loudly. Customers and orders cannot be deleted through the API, so they are unique per test and disappear when the server restarts. |
-| **Money** | Expected totals are computed in **whole cents**, like the server does (`expectedSummary()` in `test-data/business-rules.ts`, `utils/money.ts`), or written out explicitly in the data tables (`€54.98`, `€44.99`). Money is asserted exactly; floating point is never compared. |
+| **Money** | Expected totals are computed in **whole cents**, like the server does (`expectedSummary()` in `test-data/business-rules.ts`, `helpers/money.ts`), or written out explicitly in the data tables (`€54.98`, `€44.99`). Money is asserted exactly; floating point is never compared. |
 | **Native `confirm()` dialogs** | Handled on purpose inside the page objects (`orderPage.cancelOrder({ confirm })`, `adminPage.deleteBook(title, { confirm })`). They return the dialog text, so tests check what the user was asked. Separate tests **dismiss** the dialogs and check that nothing changed. |
 | **Waiting** | Only web-first assertions and `expect.poll`; no fixed sleeps. Catalog actions wait for their own `/api/books` response, so an old "N books found" text is never mistaken for the new result. |
-
+| **Firefox-only timeouts on Windows (environment, not the app)** | Antivirus web protection, such as Avast Web Shield, can hold some of Firefox's connections to the local server for about 10 seconds. Random Firefox tests then time out (a message never appears, a page never finishes loading) while Chrome passes. The server log showed every request answered in 1-2 ms, and with the shield off the Firefox tests passed 580/580 with no stalls. Fix: exclude `localhost` from the web protection (or turn it off while testing). Retries would only hide it. |
 ## 5. Business-case coverage
 
 UI tests run in **chrome** and **firefox**; API tests run once. The test titles start with the case ID, so `npx playwright test -g "D4"` runs everything for one case.

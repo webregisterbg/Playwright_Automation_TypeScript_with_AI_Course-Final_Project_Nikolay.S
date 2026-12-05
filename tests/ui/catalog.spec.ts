@@ -4,7 +4,7 @@
 import { expect, test } from '../../fixtures';
 import { isAscending, isDescending } from '../../helpers/ordering';
 import { uniqueId } from '../../test-data/factories';
-import { formatEuro, toCents } from '../../utils/money';
+import { formatEuro, toCents } from '../../helpers/money';
 
 test.describe('Catalog', () => {
 	test('B1 @smoke searching part of a title shows only that book', async ({ books, catalogPage }) => {

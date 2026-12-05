@@ -1,6 +1,6 @@
 // The BookNest business rules from the course assignment README (section 2, "Business rules"), written down ONCE.
 // Expected values in tests are derived from these constants, never copied from the app.
-import { discountCents } from '../utils/money';
+import { discountCents } from '../helpers/money';
 
 export const SHIPPING_FEE_CENTS = 499; // "Shipping is €4.99"
 export const FREE_SHIPPING_FROM_CENTS = 5000; // "free when subtotal minus discount is €50.00 or more"

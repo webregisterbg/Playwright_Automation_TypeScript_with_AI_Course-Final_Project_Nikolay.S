@@ -6,7 +6,7 @@ import { isAscending, isDescending } from '../../helpers/ordering';
 import { BOOK_ERRORS, invalidBookApiCases, invalidBookCases } from '../../test-data/book-validation-cases';
 import { GENRES, SORT_OPTIONS } from '../../test-data/business-rules';
 import { buildBook, uniqueId } from '../../test-data/factories';
-import { toCents } from '../../utils/money';
+import { toCents } from '../../helpers/money';
 
 test.describe('Catalog API (public)', () => {
 	test('G1 @smoke lists the six genres', async ({ guestApi }) => {

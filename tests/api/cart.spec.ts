@@ -6,7 +6,7 @@ import { AUTH_ERRORS } from '../../test-data/access-control-cases';
 import { PROMO_CODES, expectedSummary } from '../../test-data/business-rules';
 import { QUANTITY_ERROR, invalidQuantityCases, validQuantityBoundaries } from '../../test-data/quantity-cases';
 import { shippingBoundaryCases } from '../../test-data/shipping-boundaries';
-import { formatEuro, toCents, toEuros } from '../../utils/money';
+import { formatEuro, toCents, toEuros } from '../../helpers/money';
 
 /** Converts the API's euro amounts to the UI format, so they compare with the data tables. */
 function summaryAsText(cart: Cart) {

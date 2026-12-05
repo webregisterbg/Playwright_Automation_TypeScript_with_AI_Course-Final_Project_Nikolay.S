@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { BookQuery } from '../api/models';
-import { parseEuroToCents } from '../utils/money';
+import { parseEuroToCents } from '../helpers/money';
 import { BasePage } from './BasePage';
 
 /** The catalog at "/": search, genre filter, sort and "Add to cart" (app/public/index.html). */

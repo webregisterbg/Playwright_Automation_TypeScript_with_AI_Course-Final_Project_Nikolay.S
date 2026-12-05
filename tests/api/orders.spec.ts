@@ -10,7 +10,7 @@ import {
 	invalidShippingUiCases,
 } from '../../test-data/checkout-validation-cases';
 import { buildShipping } from '../../test-data/factories';
-import { toEuros } from '../../utils/money';
+import { toEuros } from '../../helpers/money';
 
 test.describe('Orders API', () => {
 	test('D1 / G1 @smoke placing an order returns 201, a Location header and the full order', async ({

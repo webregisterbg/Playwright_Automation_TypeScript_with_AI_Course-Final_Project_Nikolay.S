@@ -16,7 +16,6 @@
   "include": [
     "playwright.config.ts",
     "config/**/*.ts",
-    "utils/**/*.ts",
     "test-data/**/*.ts",
     "api/**/*.ts",
     "pages/**/*.ts",

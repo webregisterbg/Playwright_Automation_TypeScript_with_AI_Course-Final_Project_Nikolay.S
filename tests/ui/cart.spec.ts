@@ -5,7 +5,7 @@ import { expect, test } from '../../fixtures';
 import { expectJson } from '../../helpers/api-assertions';
 import { expectedSummary } from '../../test-data/business-rules';
 import { shippingBoundaryCases } from '../../test-data/shipping-boundaries';
-import { formatEuro, toCents } from '../../utils/money';
+import { formatEuro, toCents } from '../../helpers/money';
 
 test.describe('Cart', () => {
 	test('C1 @smoke adding books from the catalog updates the badge; the same book again raises its quantity', async ({
