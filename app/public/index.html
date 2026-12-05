@@ -1,0 +1,110 @@
+<!-- DEVELOPMENT: Catalog page - search, filter by genre, sort, add books to the cart. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Catalog | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>Book catalog</h1>
+		<p id="message" role="status" hidden></p>
+
+		<form class="filters" id="filters" role="search">
+			<label>Search
+				<input type="search" name="search" placeholder="Title or author" disabled />
+			</label>
+			<label>Genre
+				<select name="genre" disabled>
+					<option value="">All genres</option>
+				</select>
+			</label>
+			<label>Sort by
+				<select name="sort" disabled>
+					<option value="title">Title (A-Z)</option>
+					<option value="price-asc">Price: low to high</option>
+					<option value="price-desc">Price: high to low</option>
+					<option value="rating">Best rated</option>
+				</select>
+			</label>
+			<button type="submit" disabled>Search</button>
+		</form>
+
+		<p class="muted" data-testid="results-count"></p>
+		<ul class="grid" id="books" aria-label="Books"></ul>
+	</main>
+
+	<script type="module">
+		import { api, session, formatPrice, escapeHtml, showMessage, refreshCartBadge } from '/app.js';
+
+		const form = document.getElementById('filters');
+		const list = document.getElementById('books');
+		const count = document.querySelector('[data-testid="results-count"]');
+
+		let latestRequest = 0;
+
+		async function load() {
+			const query = new URLSearchParams(new FormData(form));
+			history.replaceState(null, '', `/?${query}`);
+			const request = ++latestRequest;
+			const books = await api('GET', `/api/books?${query}`);
+			// A slower, older response must not overwrite the results of a newer filter.
+			if (request !== latestRequest) return;
+			count.textContent = `${books.length} ${books.length === 1 ? 'book' : 'books'} found`;
+			list.innerHTML = books.length
+				? books.map((book) => `
+					<li class="card" data-testid="book-card" data-book-id="${book.id}">
+						<h2><a href="/books/${book.id}">${escapeHtml(book.title)}</a></h2>
+						<span class="muted">by ${escapeHtml(book.author)}</span>
+						<span><span class="badge">${escapeHtml(book.genre)}</span> ★ ${book.rating.toFixed(1)}</span>
+						<span class="price" data-testid="book-price">${formatPrice(book.price)}</span>
+						${book.inStock
+							? `<button type="button" data-add="${book.id}" aria-label="Add ${escapeHtml(book.title)} to cart">Add to cart</button>`
+							: '<span class="badge out">Out of stock</span><button type="button" disabled>Add to cart</button>'}
+					</li>`).join('')
+				: '<li class="muted">No books match your search.</li>';
+		}
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			load();
+		});
+		form.genre.addEventListener('change', load);
+		form.sort.addEventListener('change', load);
+
+		list.addEventListener('click', async (event) => {
+			const button = event.target.closest('button[data-add]');
+			if (!button) return;
+			if (!session.token) {
+				location.href = `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
+				return;
+			}
+			const title = button.closest('li').querySelector('h2').textContent;
+			try {
+				await api('POST', '/api/cart/items', { bookId: Number(button.dataset.add), quantity: 1 });
+				showMessage(`"${title}" was added to your cart`);
+				refreshCartBadge();
+			} catch (error) {
+				showMessage(error.message, 'error');
+			}
+		});
+
+		try {
+			for (const genre of await api('GET', '/api/genres')) {
+				form.genre.add(new Option(genre, genre));
+			}
+			const params = new URLSearchParams(location.search);
+			form.search.value = params.get('search') ?? '';
+			form.genre.value = params.get('genre') ?? '';
+			form.sort.value = params.get('sort') ?? 'title';
+			// Restore the URL filters before allowing input or reading the form.
+			for (const control of form.elements) control.disabled = false;
+			await load();
+		} catch (error) {
+			showMessage(error.message, 'error');
+		}
+	</script>
+</body>
+</html>

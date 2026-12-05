@@ -1,0 +1,29 @@
+{
+  "name": "booknest-playwright-framework",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright + TypeScript test automation framework for the BookNest online bookstore",
+  "scripts": {
+    "start:final": "node app/server.mjs",
+    "test": "playwright test",
+    "test:final": "playwright test",
+    "test:chrome": "playwright test --project=chrome",
+    "test:firefox": "playwright test --project=firefox",
+    "test:api": "playwright test --project=api",
+    "test:performance": "playwright test --project=performance",
+    "test:security": "playwright test --grep @security",
+    "test:edge": "playwright test --grep @edge",
+    "test:shard1": "playwright test --shard=1/2",
+    "test:shard2": "playwright test --shard=2/2",
+    "test:headed": "playwright test --project=chrome --headed",
+    "test:debug": "playwright test --project=chrome --debug",
+    "test:ui-mode": "playwright test --ui",
+    "typecheck": "tsc --noEmit -p .",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

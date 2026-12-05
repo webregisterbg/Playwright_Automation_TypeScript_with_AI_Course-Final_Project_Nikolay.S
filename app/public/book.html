@@ -1,0 +1,57 @@
+<!-- DEVELOPMENT: Book details page (/books/:id) - choose a quantity and add it to the cart. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Book | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<p><a href="/">← Back to catalog</a></p>
+		<p id="message" role="status" hidden></p>
+		<article id="book" class="card"></article>
+	</main>
+
+	<script type="module">
+		import { api, session, formatPrice, escapeHtml, showMessage, refreshCartBadge } from '/app.js';
+
+		const id = Number(location.pathname.split('/').pop());
+		const article = document.getElementById('book');
+
+		try {
+			const book = await api('GET', `/api/books/${id}`);
+			document.title = `${book.title} | BookNest`;
+			article.innerHTML = `
+				<h1>${escapeHtml(book.title)}</h1>
+				<p class="muted">by ${escapeHtml(book.author)} · <span class="badge">${escapeHtml(book.genre)}</span> · ★ ${book.rating.toFixed(1)}</p>
+				<p>${escapeHtml(book.description)}</p>
+				<p class="price" data-testid="book-price">${formatPrice(book.price)}</p>
+				<p data-testid="stock">${book.inStock ? `${book.stock} in stock` : '<span class="badge out">Out of stock</span>'}</p>
+				<form id="add-form">
+					<label>Quantity <input type="number" name="quantity" min="1" max="10" value="1" ${book.inStock ? '' : 'disabled'} /></label>
+					<button type="submit" ${book.inStock ? '' : 'disabled'}>Add to cart</button>
+				</form>`;
+
+			article.querySelector('#add-form').addEventListener('submit', async (event) => {
+				event.preventDefault();
+				if (!session.token) {
+					location.href = `/login?returnTo=${encodeURIComponent(location.pathname)}`;
+					return;
+				}
+				const quantity = Number(event.target.quantity.value);
+				try {
+					await api('POST', '/api/cart/items', { bookId: id, quantity });
+					showMessage(`${quantity} × "${book.title}" added to your cart`);
+					refreshCartBadge();
+				} catch (error) {
+					showMessage(error.message, 'error');
+				}
+			});
+		} catch (error) {
+			article.innerHTML = `<h1>Book not found</h1><p>${escapeHtml(error.message)}</p>`;
+		}
+	</script>
+</body>
+</html>

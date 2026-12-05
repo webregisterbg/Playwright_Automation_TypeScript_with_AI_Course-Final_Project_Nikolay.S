@@ -1,0 +1,89 @@
+<!-- DEVELOPMENT: Checkout page - shipping details, optional promo code, place the order. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Checkout | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>Checkout</h1>
+		<p id="message" role="status" hidden></p>
+		<div class="two-columns">
+			<form id="checkout-form" class="stacked" novalidate>
+				<h2>Shipping details</h2>
+				<label>Full name <input type="text" name="fullName" autocomplete="name" /></label>
+				<label>Address <input type="text" name="address" autocomplete="street-address" /></label>
+				<label>City <input type="text" name="city" autocomplete="address-level2" /></label>
+				<label>Postcode <input type="text" name="postcode" inputmode="numeric" autocomplete="postal-code" /></label>
+				<button type="submit">Place order</button>
+			</form>
+			<section aria-labelledby="summary-title">
+				<h2 id="summary-title">Order summary</h2>
+				<form id="promo-form" class="filters">
+					<label>Promo code <input type="text" name="promo" /></label>
+					<button type="submit" class="secondary">Apply</button>
+				</form>
+				<dl class="summary" id="summary"></dl>
+			</section>
+		</div>
+	</main>
+
+	<script type="module">
+		import { api, requireLogin, formatPrice, showMessage } from '/app.js';
+
+		let promoCode = '';
+
+		async function renderSummary() {
+			const cart = await api('GET', `/api/cart?promo=${encodeURIComponent(promoCode)}`);
+			if (cart.items.length === 0) {
+				document.querySelector('main').innerHTML = '<h1>Checkout</h1><p data-testid="empty-cart">Your cart is empty. <a href="/">Browse the catalog</a></p>';
+				return;
+			}
+			document.getElementById('summary').innerHTML = `
+				<dt>Items</dt><dd data-testid="item-count">${cart.itemCount}</dd>
+				<dt>Subtotal</dt><dd data-testid="subtotal">${formatPrice(cart.subtotal)}</dd>
+				${cart.discount ? `<dt>Discount (${cart.discountPercent}%)</dt><dd data-testid="discount">-${formatPrice(cart.discount)}</dd>` : ''}
+				<dt>Shipping</dt><dd data-testid="shipping">${cart.shipping === 0 ? 'FREE' : formatPrice(cart.shipping)}</dd>
+				<dt class="total">Total</dt><dd class="total" data-testid="total">${formatPrice(cart.total)}</dd>`;
+		}
+
+		document.getElementById('promo-form').addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const code = event.target.promo.value.trim();
+			try {
+				const promo = await api('GET', `/api/promo/${encodeURIComponent(code)}`);
+				promoCode = promo.code;
+				showMessage(`Promo code ${promo.code} applied: ${promo.percent}% off`);
+			} catch (error) {
+				promoCode = '';
+				showMessage(error.message, 'error');
+			}
+			await renderSummary();
+		});
+
+		document.getElementById('checkout-form').addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = event.target;
+			try {
+				const order = await api('POST', '/api/orders', {
+					promoCode: promoCode || undefined,
+					shipping: {
+						fullName: form.fullName.value,
+						address: form.address.value,
+						city: form.city.value,
+						postcode: form.postcode.value,
+					},
+				});
+				location.href = `/orders/${order.id}?placed=1`;
+			} catch (error) {
+				showMessage(error.message, 'error');
+			}
+		});
+
+		if (requireLogin()) await renderSummary();
+	</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!-- DEVELOPMENT: Cart page - change quantities, remove books, see subtotal / shipping / total. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Cart | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>Your cart</h1>
+		<p id="message" role="status" hidden></p>
+		<div id="cart"></div>
+	</main>
+
+	<script type="module">
+		import { api, requireLogin, formatPrice, escapeHtml, showMessage, refreshCartBadge } from '/app.js';
+
+		const container = document.getElementById('cart');
+
+		function render(cart) {
+			refreshCartBadge();
+			if (cart.items.length === 0) {
+				container.innerHTML = '<p data-testid="empty-cart">Your cart is empty. <a href="/">Browse the catalog</a></p>';
+				return;
+			}
+			const missing = 50 - (cart.subtotal - cart.discount);
+			container.innerHTML = `
+				<table aria-label="Cart items">
+					<thead><tr><th>Book</th><th>Price</th><th>Quantity</th><th>Line total</th><th></th></tr></thead>
+					<tbody>
+						${cart.items.map((item) => `
+							<tr data-testid="cart-row" data-book-id="${item.bookId}">
+								<td>${escapeHtml(item.title)}</td>
+								<td>${formatPrice(item.price)}</td>
+								<td><input type="number" min="1" max="10" value="${item.quantity}" aria-label="Quantity for ${escapeHtml(item.title)}" data-qty="${item.bookId}" /></td>
+								<td data-testid="line-total">${formatPrice(item.lineTotal)}</td>
+								<td><button type="button" class="secondary" data-remove="${item.bookId}" aria-label="Remove ${escapeHtml(item.title)}">Remove</button></td>
+							</tr>`).join('')}
+					</tbody>
+				</table>
+				<dl class="summary" aria-label="Order summary">
+					<dt>Subtotal</dt><dd data-testid="subtotal">${formatPrice(cart.subtotal)}</dd>
+					<dt>Shipping</dt><dd data-testid="shipping">${cart.shipping === 0 ? 'FREE' : formatPrice(cart.shipping)}</dd>
+					<dt class="total">Total</dt><dd class="total" data-testid="total">${formatPrice(cart.total)}</dd>
+				</dl>
+				<p class="muted" data-testid="shipping-hint">${missing > 0 ? `Add ${formatPrice(missing)} more to get free shipping.` : 'You get free shipping!'}</p>
+				<p><a class="button" href="/checkout">Proceed to checkout</a></p>`;
+		}
+
+		container.addEventListener('change', async (event) => {
+			const input = event.target.closest('input[data-qty]');
+			if (!input) return;
+			try {
+				render(await api('PATCH', `/api/cart/items/${input.dataset.qty}`, { quantity: Number(input.value) }));
+				showMessage('Cart updated');
+			} catch (error) {
+				showMessage(error.message, 'error');
+				render(await api('GET', '/api/cart'));
+			}
+		});
+
+		container.addEventListener('click', async (event) => {
+			const button = event.target.closest('button[data-remove]');
+			if (!button) return;
+			const title = button.closest('tr').querySelector('td').textContent;
+			render(await api('DELETE', `/api/cart/items/${button.dataset.remove}`));
+			showMessage(`"${title}" was removed from your cart`);
+		});
+
+		if (requireLogin()) render(await api('GET', '/api/cart'));
+	</script>
+</body>
+</html>

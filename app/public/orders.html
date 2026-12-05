@@ -1,0 +1,39 @@
+<!-- DEVELOPMENT: "My orders" page - the logged-in customer's order history. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>My orders | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>My orders</h1>
+		<div id="orders"></div>
+	</main>
+
+	<script type="module">
+		import { api, requireLogin, formatPrice } from '/app.js';
+
+		if (requireLogin()) {
+			const orders = await api('GET', '/api/orders');
+			document.getElementById('orders').innerHTML = orders.length
+				? `<table aria-label="Orders">
+						<thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+						<tbody>
+							${orders.map((order) => `
+								<tr data-testid="order-row" data-order-id="${order.id}">
+									<td><a href="/orders/${order.id}">#${order.id}</a></td>
+									<td>${new Date(order.createdAt).toLocaleDateString('en-GB')}</td>
+									<td>${order.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
+									<td>${formatPrice(order.total)}</td>
+									<td data-testid="order-status">${order.status}</td>
+								</tr>`).join('')}
+						</tbody>
+					</table>`
+				: '<p data-testid="no-orders">You have not placed any orders yet.</p>';
+		}
+	</script>
+</body>
+</html>

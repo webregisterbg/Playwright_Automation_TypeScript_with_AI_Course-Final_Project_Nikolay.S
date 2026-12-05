@@ -1,0 +1,69 @@
+<!-- DEVELOPMENT: Order details page (/orders/:id) - confirmation after checkout, cancel a placed order. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Order | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<p><a href="/orders">← My orders</a></p>
+		<p id="message" role="status" hidden></p>
+		<div id="order"></div>
+	</main>
+
+	<script type="module">
+		import { api, requireLogin, formatPrice, escapeHtml, showMessage } from '/app.js';
+
+		const id = Number(location.pathname.split('/').pop());
+		const container = document.getElementById('order');
+
+		function render(order) {
+			container.innerHTML = `
+				<h1>Order #${order.id}</h1>
+				<p>Status: <strong data-testid="order-status">${order.status}</strong></p>
+				<table aria-label="Order items">
+					<thead><tr><th>Book</th><th>Price</th><th>Quantity</th><th>Line total</th></tr></thead>
+					<tbody>
+						${order.items.map((item) => `
+							<tr data-testid="order-item">
+								<td>${escapeHtml(item.title)}</td><td>${formatPrice(item.price)}</td><td>${item.quantity}</td><td>${formatPrice(item.lineTotal)}</td>
+							</tr>`).join('')}
+					</tbody>
+				</table>
+				<dl class="summary" aria-label="Order summary">
+					<dt>Subtotal</dt><dd data-testid="subtotal">${formatPrice(order.subtotal)}</dd>
+					${order.discount ? `<dt>Discount (${escapeHtml(order.promoCode)})</dt><dd data-testid="discount">-${formatPrice(order.discount)}</dd>` : ''}
+					<dt>Shipping</dt><dd data-testid="shipping">${order.shipping === 0 ? 'FREE' : formatPrice(order.shipping)}</dd>
+					<dt class="total">Total</dt><dd class="total" data-testid="total">${formatPrice(order.total)}</dd>
+				</dl>
+				<h2>Ship to</h2>
+				<address data-testid="shipping-address">
+					${escapeHtml(order.shippingAddress.fullName)}<br />${escapeHtml(order.shippingAddress.address)}<br />${escapeHtml(order.shippingAddress.postcode)} ${escapeHtml(order.shippingAddress.city)}
+				</address>
+				${order.status === 'placed' ? '<p><button type="button" class="danger" id="cancel">Cancel order</button></p>' : ''}`;
+
+			container.querySelector('#cancel')?.addEventListener('click', async () => {
+				if (!confirm(`Cancel order #${order.id}?`)) return;
+				try {
+					render(await api('POST', `/api/orders/${order.id}/cancel`));
+					showMessage(`Order #${order.id} was cancelled`);
+				} catch (error) {
+					showMessage(error.message, 'error');
+				}
+			});
+		}
+
+		if (requireLogin()) {
+			try {
+				render(await api('GET', `/api/orders/${id}`));
+				if (new URLSearchParams(location.search).has('placed')) showMessage('Thank you! Your order has been placed.');
+			} catch (error) {
+				container.innerHTML = `<h1>Order not found</h1><p>${escapeHtml(error.message)}</p>`;
+			}
+		}
+	</script>
+</body>
+</html>

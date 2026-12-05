@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Playwright output (generated on every run)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/.auth/
+
+# Local environment overrides
+.env
+.env.*
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

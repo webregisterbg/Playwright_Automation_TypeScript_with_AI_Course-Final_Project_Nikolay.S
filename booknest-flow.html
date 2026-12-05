@@ -1,0 +1,2900 @@
+<!DOCTYPE html>
+<!-- TESTING: Animated walkthrough of the BookNest application under test: login and session, cart and prices, checkout and orders. It explains the app, not the solution. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BookNest Flow: what happens inside the app you will test</title>
+<!--
+	Interactive teaching aid for Final project (07-final-project).
+	Open this file directly in a browser; it needs no server and no internet.
+	Code snippets are copied from the real files, with their real line numbers.
+-->
+<style>
+	:root {
+		--bg: #0f172a; --panel: #111c33; --panel-2: #16233f; --line: #3b5683; --text: #f8fafc; --muted: #cbd5e1; --dim: #a5b4cf;
+		--test: #60a5fa; --builtin: #94a3b8; --factory: #a78bfa; --object: #34d399; --closure: #fbbf24; --data: #2dd4bf; --pom: #f472b6; --error: #f87171;
+		--call: #fb923c; --creates: #fbbf24; --returns: #34d399; --uses: #fde68a; --browser: #60a5fa; --arg: #2dd4bf;
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+	header { padding: 18px 24px 8px; }
+	h1 { margin: 0 0 4px; font-size: 26px; }
+	h1 small { color: var(--muted); font-weight: 400; font-size: 16px; }
+	.rules { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+	.rules li { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: 15px; color: var(--muted); }
+	.rules b { color: var(--text); }
+	code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; color: #fde68a; background: #0b1224; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+	/* ---------- Intro panel: "What is a factory function?" ---------- */
+	.intro { margin: 12px 24px 4px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; }
+	.intro summary { list-style: none; cursor: pointer; padding: 12px 16px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+	.intro summary::-webkit-details-marker { display: none; }
+	.intro summary::before { content: '▶'; color: var(--accent); font-size: 14px; transition: transform 0.2s; }
+	.intro[open] summary::before { transform: rotate(90deg); }
+	.intro summary small { color: var(--muted); font-weight: 400; font-size: 15px; margin-left: auto; }
+	.intro summary:focus-visible { outline: 2px solid var(--accent); border-radius: 14px; }
+	.intro-body { padding: 0 16px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; animation: fade 0.3s ease; }
+	@media (max-width: 900px) { .intro-body { grid-template-columns: 1fr; } }
+	.intro-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+	.intro-card h3 { margin: 0 0 8px; font-size: 17px; color: var(--accent); }
+	.intro-card p { margin: 0 0 8px; font-size: 16px; }
+	.intro-card ul { margin: 0; padding-left: 20px; font-size: 16px; }
+	.intro-card li { margin: 3px 0; }
+	.intro-card pre { margin: 6px 0 8px; background: #070d1c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: 14.5px/1.6 ui-monospace, Menlo, monospace; color: #f1f5f9; overflow-x: auto; }
+	.intro-card pre .c { color: #a5b4cf; font-style: italic; }
+	.intro-card pre .k { color: #d8b4fe; }
+	.intro-card pre .s { color: #86efac; }
+	.intro-card pre .u { color: #fde68a; font-weight: 700; }
+	.intro-card pre .e { color: #fca5a5; font-weight: 700; }
+	.intro-card.wide { grid-column: 1 / -1; }
+	.intro table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+	.intro th, .intro td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+	.intro th { color: var(--muted); font-weight: 600; }
+	.intro .no h3 { color: var(--closure); }
+
+	/* ---------- Toolbar ---------- */
+	.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 24px; position: sticky; top: 0; z-index: 5; background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+	.flows { display: flex; gap: 6px; flex-wrap: wrap; }
+	.flow-btn { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; font-size: 15px; cursor: pointer; text-align: left; }
+	.flow-btn small { display: block; color: var(--muted); font-size: 13px; }
+	.flow-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--panel-2); }
+	.controls { display: flex; gap: 6px; margin-left: auto; align-items: center; }
+	.controls button, .controls select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; height: 38px; min-width: 42px; cursor: pointer; font-size: 16px; }
+	.controls button.primary { background: var(--accent-btn); border-color: var(--accent-btn); min-width: 100px; }
+	.counter { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: center; }
+
+	.progress { display: flex; gap: 3px; padding: 8px 24px 0; }
+	.progress div { flex: 1; height: 8px; border-radius: 4px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s, transform 0.2s; }
+	.progress div.past { opacity: 0.65; }
+	.progress div.current { opacity: 1; transform: scaleY(1.6); }
+
+	main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(420px, 1fr); gap: 16px; padding: 14px 24px 24px; align-items: start; }
+	.graph-card { position: sticky; top: 70px; }
+	.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+	.card h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+	.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+	/* ---------- Graph ---------- */
+	svg { width: 100%; height: auto; display: block; }
+	.edge { fill: none; stroke: var(--line); stroke-width: 2; opacity: 0.4; transition: stroke 0.3s, opacity 0.3s; }
+	.edge.in-flow { opacity: 1; stroke: #6b86b8; stroke-width: 2.5; }
+	.edge.creates { stroke-dasharray: 2 5; }
+	.edge.uses { stroke-dasharray: 6 5; }
+	.anim { fill: none; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 6px currentColor); }
+	.anim.call { stroke: var(--call); color: var(--call); }
+	.anim.creates { stroke: var(--creates); color: var(--creates); }
+	.anim.returns { stroke: var(--returns); color: var(--returns); }
+	.anim.uses { stroke: var(--uses); color: var(--uses); }
+	.anim.browser { stroke: var(--browser); color: var(--browser); }
+	.anim.arg { stroke: var(--arg); color: var(--arg); }
+	.dot { filter: drop-shadow(0 0 8px currentColor); }
+
+	.node rect { fill: #0b1224; stroke: var(--k); stroke-width: 2; transition: fill 0.3s, opacity 0.3s, stroke-width 0.3s; }
+	.node { --k: var(--builtin); transition: opacity 0.35s; }
+	.node .title { fill: var(--text); font: 700 16px ui-monospace, Menlo, monospace; text-anchor: middle; }
+	.node .sub { fill: var(--muted); font-size: 13px; text-anchor: middle; }
+	.node .status { font-size: 13.5px; font-weight: 700; text-anchor: middle; fill: var(--muted); }
+	.node .badge { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-anchor: middle; fill: var(--k); }
+	.k-test { --k: var(--test); } .k-builtin { --k: var(--builtin); } .k-factory { --k: var(--factory); }
+	.k-object { --k: var(--object); } .k-closure { --k: var(--closure); } .k-data { --k: var(--data); }
+
+	.s-idle { opacity: 0.55; }
+	.s-unused { opacity: 0.28; }
+	.s-running rect, .s-used rect, .s-busy rect { fill: color-mix(in srgb, var(--k) 30%, #0b1224); stroke-width: 3; animation: pulse 1s ease-in-out infinite; }
+	.s-running .status, .s-used .status, .s-busy .status, .s-alive .status { fill: var(--k); }
+	.s-alive rect { fill: color-mix(in srgb, var(--k) 16%, #0b1224); }
+	.s-finished { opacity: 0.7; }
+	.s-finished rect { stroke-dasharray: 5 4; }
+	.s-error rect { stroke: var(--error); fill: color-mix(in srgb, var(--error) 25%, #0b1224); stroke-width: 3; }
+	.s-error .status { fill: var(--error); }
+	.s-done rect { stroke: #22c55e; fill: color-mix(in srgb, #22c55e 18%, #0b1224); }
+	.s-done .status { fill: #22c55e; }
+	@keyframes pulse { 0%, 100% { filter: drop-shadow(0 0 2px var(--k)); } 50% { filter: drop-shadow(0 0 14px var(--k)); } }
+
+	.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 15px; color: var(--muted); }
+	.legend span { display: inline-flex; align-items: center; gap: 6px; }
+	.sw { width: 12px; height: 12px; border-radius: 3px; border: 2px solid; display: inline-block; }
+	.ln { width: 22px; height: 0; border-top: 3px solid; display: inline-block; }
+
+	/* ---------- Narration ---------- */
+	.phase { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; color: #0b1224; }
+	.now h3 { margin: 10px 0 8px; font-size: 20px; }
+	.now p { margin: 0; color: var(--text); font-size: 17px; line-height: 1.6; }
+	.now .text { animation: fade 0.35s ease; }
+	@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+	/* ---------- Code ---------- */
+	.file { font: 14px ui-monospace, Menlo, monospace; color: var(--muted); margin-bottom: 6px; }
+	.file b { color: var(--text); }
+	pre.code { position: relative; max-height: 360px; overflow: auto; margin: 0; background: #070d1c; border: 1px solid var(--line); border-radius: 10px; padding: 8px 0; font: 14.5px/1.65 ui-monospace, Menlo, monospace; color: #f1f5f9; }
+	.code .l { display: block; padding: 0 12px 0 0; white-space: pre; border-left: 3px solid transparent; transition: background 0.3s; }
+	.code .l .n { display: inline-block; width: 42px; text-align: right; padding-right: 12px; color: var(--dim); user-select: none; }
+	.code .l.hl { background: var(--accent-hl); border-left-color: var(--accent); }
+	.code .l.hl .n { color: var(--text); font-weight: 700; }
+	.code .l.err { background: rgba(248, 113, 113, 0.28); border-left-color: var(--error); }
+	.tok-k { color: #d8b4fe; } .tok-s { color: #86efac; } .tok-c { color: #a5b4cf; font-style: italic; }
+
+	/* ---------- Closure memory ---------- */
+	.memory { display: flex; flex-direction: column; gap: 10px; }
+	.scope { border: 1px solid var(--k); border-radius: 10px; background: color-mix(in srgb, var(--k) 9%, #0b1224); padding: 8px 12px; animation: slide-in 0.4s ease; }
+	.scope.kept { animation: none; }
+	.scope-h { font: 700 15px ui-monospace, Menlo, monospace; color: var(--text); }
+	.scope-h small { font: 400 13px system-ui, sans-serif; color: var(--muted); margin-left: 6px; }
+	.vars { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 14.5px; }
+	.vars .v { font-family: ui-monospace, Menlo, monospace; color: #fde68a; padding: 0 4px; border-radius: 4px; transition: background 0.3s; }
+	.vars .d { color: var(--muted); }
+	.vars .hl { background: rgba(251, 191, 36, 0.35); color: #fff; }
+	.vars .d.hl { background: none; color: var(--text); font-weight: 600; }
+	.vars .ovr { color: var(--data); font-weight: 700; }
+	.pub { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+	.pill { font: 13.5px ui-monospace, Menlo, monospace; color: #0b1224; background: var(--object); border-radius: 999px; padding: 0 8px; transition: box-shadow 0.3s; }
+	.pill.hl { box-shadow: 0 0 0 2px #fff, 0 0 12px var(--object); }
+	.empty { color: var(--dim); font-size: 14px; font-style: italic; }
+	@keyframes slide-in { from { opacity: 0; transform: translateY(-10px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+	/* ---------- Timeline ---------- */
+	ol.timeline { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+	ol.timeline li { display: flex; gap: 8px; align-items: baseline; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: var(--dim); font-size: 15px; }
+	ol.timeline li:hover { background: var(--panel-2); }
+	ol.timeline li.current { background: var(--accent-deep); color: #fff; font-weight: 700; }
+	ol.timeline li.past { color: var(--text); }
+	ol.timeline .pd { width: 11px; height: 11px; border-radius: 50%; flex: none; transform: translateY(1px); }
+	ol.timeline .num { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 18px; }
+
+	footer { padding: 0 24px 28px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+	footer a { color: var(--test); }
+	footer nav { margin-top: 6px; }
+	footer nav a.here { color: var(--text); font-weight: 700; text-decoration: none; }
+	@media (max-width: 1100px) { main { grid-template-columns: 1fr; } .graph-card { position: static; } }
+
+	.edge.needs { stroke-dasharray: 8 4; }
+	.edge.request { stroke-dasharray: 3 4; }
+	.anim.needs { stroke: var(--needs); color: var(--needs); }
+	.anim.request { stroke: var(--request); color: var(--request); }
+	.anim.error { stroke: var(--error); color: var(--error); }
+
+	:root { --accent: #38bdf8; --accent-hl: rgba(56, 189, 248, 0.28); --accent-btn: #0369a1; --accent-deep: #0c4a6e; --needs: #e879f9; --request: #7dd3fc; }
+	.k-fixture { --k: var(--factory); } .k-client { --k: var(--object); } .k-config { --k: var(--closure); }
+	.k-file { --k: #fdba74; } .k-pom { --k: var(--pom); } .k-server { --k: var(--data); }
+	.k-ok { --k: #22c55e; } .k-error { --k: var(--error); }
+
+	/* ---------- API reference panel (Swagger-like) ---------- */
+	.api-docs { border-color: var(--data); }
+	.api-docs > summary::before { color: var(--data); }
+	.api-docs .intro-card h3 { color: var(--data); }
+	.api-docs .docs-body { padding: 0 16px 16px; animation: fade 0.3s ease; }
+	.docs-top { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+	@media (max-width: 1100px) { .docs-top { grid-template-columns: 1fr; } .docs-top > .intro-card { grid-column: 1 / -1; } }
+	.docs-tools { display: flex; gap: 8px; align-items: center; margin: 4px 0 10px; color: var(--muted); font-size: 15px; }
+	.docs-tools button { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-size: 14px; cursor: pointer; }
+	.docs-top > .intro-card { grid-column: span 2; } .docs-top > .half { grid-column: span 3; } .docs-top > .full { grid-column: 1 / -1; }
+	.tag-h { margin: 16px 0 8px; font-size: 18px; color: var(--text); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+	details.ep { --m: var(--builtin); border: 1px solid color-mix(in srgb, var(--m) 70%, transparent); background: color-mix(in srgb, var(--m) 8%, #0b1224); border-radius: 10px; margin: 6px 0; }
+	details.ep > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 12px 84px minmax(220px, max-content) 1fr auto; gap: 14px; align-items: center; padding: 8px 12px; font-size: 16px; font-weight: 400; }
+	details.ep > summary::before { content: '▶'; color: var(--m); font-size: 12px; transform: none; transition: transform 0.2s; }
+	.api-docs details.ep:not([open]) > summary::before { transform: none; }
+	.api-docs details.ep[open] > summary::before { transform: rotate(90deg); }
+	details.ep > summary::-webkit-details-marker { display: none; }
+	details.ep > summary:focus-visible { outline: 2px solid var(--m); border-radius: 10px; }
+	details.ep.m-GET { --m: #60a5fa; } details.ep.m-POST { --m: #34d399; } details.ep.m-PUT { --m: #fb923c; } details.ep.m-PATCH { --m: #2dd4bf; } details.ep.m-DELETE { --m: #f87171; }
+	.method { background: var(--m); color: #0b1224; font: 800 14px ui-monospace, Menlo, monospace; text-align: center; border-radius: 6px; padding: 4px 0; }
+	.ep-path { font: 700 16px ui-monospace, Menlo, monospace; color: var(--text); }
+	.ep-sum { color: var(--muted); font-size: 15.5px; }
+	.access { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--muted); white-space: nowrap; }
+	.access.auth, .access.author { color: #fde68a; border-color: #a16207; }
+	.ep-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 4px 14px 14px; border-top: 1px solid color-mix(in srgb, var(--m) 40%, transparent); animation: fade 0.25s ease; }
+	@media (max-width: 1100px) { .ep-body { grid-template-columns: 1fr; } }
+	.ep-body h4 { margin: 10px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+	.ep-body p { margin: 8px 0 0; font-size: 15.5px; }
+	.ep-body pre { margin: 0 0 6px; background: #070d1c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: 14px/1.5 ui-monospace, Menlo, monospace; color: #f1f5f9; overflow-x: auto; }
+	.api-docs table { width: 100%; border-collapse: collapse; font-size: 15px; }
+	.api-docs th, .api-docs td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+	.api-docs th { color: var(--muted); font-weight: 600; }
+	.resp { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 6px 0; }
+	.resp .code { font: 800 14px ui-monospace, Menlo, monospace; border-radius: 6px; padding: 1px 8px; margin-right: 8px; }
+	.resp.ok { border-color: #22c55e; } .resp.ok .code { background: #22c55e; color: #0b1224; }
+	.resp.bad { border-color: var(--error); } .resp.bad .code { background: var(--error); color: #0b1224; }
+	.resp .rd { font-size: 15px; color: var(--text); }
+	.resp pre { margin-top: 6px; }
+
+	/* ---------- Final project (07-final-project) ---------- */
+	:root { --accent: #34d399; --accent-hl: rgba(52, 211, 153, 0.25); --accent-btn: #047857; --accent-deep: #064e3b; }
+	.k-page { --k: var(--pom); } .k-appjs { --k: var(--object); } .k-routes { --k: var(--factory); } .k-rules { --k: var(--closure); }
+</style>
+</head>
+<body>
+<header>
+	<h1>BookNest Flow <small>what happens between a click in the browser and the in-memory data, so you know what to test</small></h1>
+	<ul class="rules">
+		<li><b>1.</b> Every page calls the server through <b>one</b> function: <code>api()</code> in <code>app.js</code></li>
+		<li><b>2.</b> Logged in = a <b>token</b> in <code>localStorage</code>, sent as <code>Bearer</code></li>
+		<li><b>3.</b> <b>All prices</b> come from <b>one</b> function: <code>priceSummary()</code></li>
+		<li><b>4.</b> Broken rules answer with a <b>status code</b> and <code>{ error }</code></li>
+	</ul>
+</header>
+
+<!-- Collapsible theory panel. Closed by default so the animation stays on screen; toggle with a click or the "I" key. -->
+<details class="intro" id="intro">
+	<summary>The final project in 2 minutes <small>click or press <code>I</code> to show / hide</small></summary>
+	<div class="intro-body">
+
+		<div class="intro-card">
+			<h3>1. What you have to build</h3>
+			<ul>
+				<li>At least <b>7 UI tests</b> and <b>3 API tests</b>, all passing.</li>
+				<li>UI tests on <b>Chrome and Firefox</b> (two projects).</li>
+				<li>Runs <b>in parallel</b> and in <b>2 shards</b>.</li>
+				<li><code>webServer</code> starts the app; you never start it by hand.</li>
+				<li>A short README for your solution.</li>
+			</ul>
+			<p>Details: <a href="README.md">README.md</a> section 3. Points: <a href="GRADING.md">GRADING.md</a> (100 max, no bonus).</p>
+		</div>
+
+		<div class="intro-card">
+			<h3>2. How the app is built</h3>
+			<table>
+				<tr><th>Part</th><th>File</th></tr>
+				<tr><td>Pages (HTML + a small script)</td><td><code>app/public/*.html</code></td></tr>
+				<tr><td>Shared browser code, <code>api()</code></td><td><code>app/public/app.js</code></td></tr>
+				<tr><td>REST API, rules, data</td><td><code>app/server.mjs</code></td></tr>
+			</table>
+			<p>No database: data lives in memory and <b>resets on every restart</b>. Do not change <code>app/</code>.</p>
+		</div>
+
+		<div class="intro-card">
+			<h3>3. Demo accounts</h3>
+			<table>
+				<tr><th>Role</th><th>Email</th><th>Password</th></tr>
+				<tr><td>Admin</td><td><code>admin@booknest.test</code></td><td><code>Admin123!</code></td></tr>
+				<tr><td>Customer</td><td><code>customer@booknest.test</code></td><td><code>Customer123!</code></td></tr>
+			</table>
+			<p>Register as many extra customers as you need, through the UI or the API.</p>
+		</div>
+
+		<div class="intro-card">
+			<h3>4. Status codes you will see</h3>
+			<table>
+				<tr><th>Code</th><th>Means</th></tr>
+				<tr><td>200 / 201 / 204</td><td>OK / created / done, no body</td></tr>
+				<tr><td>400</td><td>invalid input (quantity, postcode, promo…)</td></tr>
+				<tr><td>401</td><td>no token or a logged-out token</td></tr>
+				<tr><td>403</td><td>logged in, but not an admin</td></tr>
+				<tr><td>404</td><td>not found, <b>or another customer's order</b></td></tr>
+				<tr><td>409</td><td>conflict: not enough stock, email taken, already cancelled</td></tr>
+			</table>
+		</div>
+
+		<div class="intro-card wide no">
+			<h3>5. Things you will run into (on purpose)</h3>
+			<ul>
+				<li><b>One server, shared data.</b> Parallel tests change stock, carts and orders at the same time. Create your own data instead of relying on "the last copy" of a seeded book.</li>
+				<li><b>Setup through the UI is slow.</b> The API and <code>storageState</code> (Lecture 5) can prepare a logged-in user and a filled cart in milliseconds.</li>
+				<li><b>Prices are money.</b> Check them exactly. The worked examples in Flow 2 show where the numbers come from.</li>
+				<li><b>Native dialogs.</b> "Cancel order" and "Delete" use <code>confirm()</code>.</li>
+			</ul>
+		</div>
+	</div>
+</details>
+
+<div class="toolbar">
+	<div class="flows" id="flows"></div>
+	<div class="controls">
+		<button id="reset" title="Restart (Home)">⏮</button>
+		<button id="prev" title="Previous step (←)">◀</button>
+		<button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+		<button id="next" title="Next step (→)">▶|</button>
+		<span class="counter" id="counter"></span>
+		<select id="speed" title="Speed">
+			<option value="0.6">0.6×</option>
+			<option value="1" selected>1×</option>
+			<option value="1.6">1.6×</option>
+		</select>
+	</div>
+</div>
+<div class="progress" id="progress"></div>
+
+<main>
+	<section class="card graph-card">
+		<h2>What calls what <span style="text-transform:none;letter-spacing:0">(user or test → page → app.js → routes and rules → in-memory data)</span></h2>
+		<svg id="graph" viewBox="0 40 1000 610" role="img" aria-label="BookNest application graph">
+			<defs>
+				<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b5683"/></marker>
+			</defs>
+			<g id="edges"></g>
+			<g id="anims"></g>
+			<g id="nodes"></g>
+		</svg>
+		<div class="legend">
+			<span><i class="sw" style="border-color:var(--test)"></i>user or your test</span>
+			<span><i class="sw" style="border-color:var(--pom)"></i>HTML page</span>
+			<span><i class="sw" style="border-color:var(--object)"></i>browser code (app.js)</span>
+			<span><i class="sw" style="border-color:#fdba74"></i>browser storage / file</span>
+			<span><i class="sw" style="border-color:var(--builtin)"></i>Playwright request</span>
+			<span><i class="sw" style="border-color:var(--factory)"></i>server: routes / auth</span>
+			<span><i class="sw" style="border-color:var(--closure)"></i>business rules</span>
+			<span><i class="sw" style="border-color:var(--data)"></i>prices</span>
+			<span><i class="sw" style="border-color:var(--error)"></i>HttpError</span>
+			<span><i class="ln" style="border-color:var(--call)"></i>call</span>
+			<span><i class="ln" style="border-color:var(--uses)"></i>reads / writes</span>
+			<span><i class="ln" style="border-color:var(--request)"></i>HTTP request</span>
+			<span><i class="ln" style="border-color:var(--returns)"></i>2xx response</span>
+			<span><i class="ln" style="border-color:var(--error)"></i>4xx error</span>
+			<span><i class="ln" style="border-color:var(--creates)"></i>creates / saves</span>
+		</div>
+	</section>
+
+	<div class="side">
+		<section class="card now" id="now"></section>
+		<section class="card">
+			<h2>Code running now</h2>
+			<div class="file" id="file"></div>
+			<pre class="code" id="code"></pre>
+		</section>
+		<section class="card">
+			<h2>Values at this step <span style="text-transform:none;letter-spacing:0">(tokens and ids are shortened examples)</span></h2>
+			<div class="memory" id="memory"></div>
+		</section>
+		<section class="card">
+			<h2>All steps</h2>
+			<ol class="timeline" id="timeline"></ol>
+		</section>
+	</div>
+</main>
+
+<footer>
+	Files: <code>app/server.mjs</code>, <code>app/public/app.js</code>, <code>app/public/login.html</code>, <code>book.html</code>, <code>checkout.html</code>, <code>order.html</code>. This page explains the app under test; it contains no test solution.
+	Keyboard: <code>←</code> <code>→</code> step, <code>Space</code> play/pause, <code>1</code> <code>2</code> <code>3</code> pick a flow, <code>I</code> show/hide the basics panel.
+	<nav>More: <a href="README.md">Final project README</a> · <a href="GRADING.md">Grading</a> · <a href="../06-scaling/scaling-flow.html">Lecture 6: scaling walkthrough</a> · <a href="../05-api-testing/api-flow.html">Lecture 5: API test walkthrough</a></nav>
+</footer>
+
+<script>
+// ===================================================================================
+// 1. GRAPH: user/test → page → api() → routes → auth / rules / price → in-memory data
+// ===================================================================================
+const NODES = {
+	"spec": {
+		"x": 62,
+		"y": 345,
+		"w": 100,
+		"h": 560,
+		"kind": "test",
+		"label": "USER",
+		"sub": "or your test"
+	},
+	"config": {
+		"x": 520,
+		"y": 70,
+		"w": 300,
+		"kind": "config",
+		"label": "npm run start:final",
+		"sub": "node app/server.mjs · port 3003",
+		"badge": "START"
+	},
+	"page": {
+		"x": 250,
+		"y": 165,
+		"w": 190,
+		"kind": "page",
+		"label": "HTML page",
+		"sub": "login · book · checkout…",
+		"badge": "UI"
+	},
+	"appjs": {
+		"x": 250,
+		"y": 265,
+		"w": 190,
+		"kind": "appjs",
+		"label": "api()",
+		"sub": "app.js · adds the token",
+		"badge": "BROWSER CODE"
+	},
+	"storage": {
+		"x": 250,
+		"y": 365,
+		"w": 190,
+		"kind": "file",
+		"label": "localStorage",
+		"sub": "booknest.token · .user",
+		"badge": "BROWSER STORAGE"
+	},
+	"statefile": {
+		"x": 250,
+		"y": 465,
+		"w": 190,
+		"kind": "file",
+		"label": "storageState",
+		"sub": "a saved logged-in browser",
+		"badge": "YOUR SETUP (LECTURE 5)"
+	},
+	"request": {
+		"x": 250,
+		"y": 565,
+		"w": 190,
+		"kind": "builtin",
+		"label": "request",
+		"sub": "API tests, no browser",
+		"badge": "PLAYWRIGHT"
+	},
+	"routes": {
+		"x": 520,
+		"y": 165,
+		"w": 210,
+		"kind": "routes",
+		"label": "routes",
+		"sub": "[method, path, handler]",
+		"badge": "SERVER"
+	},
+	"auth": {
+		"x": 520,
+		"y": 265,
+		"w": 210,
+		"kind": "routes",
+		"label": "currentUser()",
+		"sub": "Bearer token → user",
+		"badge": "AUTH"
+	},
+	"rules": {
+		"x": 520,
+		"y": 365,
+		"w": 210,
+		"kind": "rules",
+		"label": "business rules",
+		"sub": "quantity · stock · checkout",
+		"badge": "VALIDATION"
+	},
+	"price": {
+		"x": 520,
+		"y": 465,
+		"w": 210,
+		"kind": "data",
+		"label": "priceSummary()",
+		"sub": "subtotal · discount · shipping",
+		"badge": "PRICES"
+	},
+	"errors": {
+		"x": 520,
+		"y": 565,
+		"w": 210,
+		"kind": "error",
+		"label": "HttpError",
+		"sub": "400 · 401 · 403 · 404 · 409",
+		"badge": "ERRORS"
+	},
+	"server": {
+		"x": 910,
+		"y": 345,
+		"w": 140,
+		"h": 560,
+		"kind": "server",
+		"label": "server data",
+		"sub": "in memory · :3003"
+	}
+};
+const H = 60;
+const FINISHING = [
+	"config"
+];
+const MEMORY_EMPTY = "empty: nothing to show at this step";
+
+// [from, to, kind, optional custom SVG path for edges that don't run left to right]
+const EDGES = [
+	[
+		"config",
+		"server",
+		"creates"
+	],
+	[
+		"spec",
+		"page",
+		"call"
+	],
+	[
+		"page",
+		"appjs",
+		"call",
+		"M170,195 L170,231"
+	],
+	[
+		"appjs",
+		"storage",
+		"uses",
+		"M170,295 L170,331"
+	],
+	[
+		"storage",
+		"statefile",
+		"creates",
+		"M170,395 L170,431"
+	],
+	[
+		"appjs",
+		"routes",
+		"request"
+	],
+	[
+		"spec",
+		"request",
+		"call"
+	],
+	[
+		"request",
+		"routes",
+		"request",
+		"M345,565 C392,565 368,180 411,172"
+	],
+	[
+		"routes",
+		"server",
+		"uses"
+	],
+	[
+		"routes",
+		"auth",
+		"call",
+		"M440,195 L440,231"
+	],
+	[
+		"auth",
+		"server",
+		"uses"
+	],
+	[
+		"routes",
+		"rules",
+		"call",
+		"M625,180 C668,220 668,330 629,358"
+	],
+	[
+		"rules",
+		"server",
+		"uses"
+	],
+	[
+		"rules",
+		"price",
+		"call",
+		"M440,395 L440,431"
+	],
+	[
+		"auth",
+		"errors",
+		"error",
+		"M625,282 C705,340 705,520 629,556"
+	],
+	[
+		"rules",
+		"errors",
+		"error",
+		"M625,385 C672,430 672,530 629,552"
+	]
+];
+const TEMP = {};
+
+// ===================================================================================
+// 2. CODE SNIPPETS: copied from the real files, with their real line numbers.
+// ===================================================================================
+const CODE = {
+	"pkg": {
+		"file": "../../package.json",
+		"start": 17,
+		"lines": [
+			"    \"start:final\": \"node lectures/07-final-project/app/server.mjs\",",
+			"    \"test:final\": \"playwright test -c lectures/07-final-project\""
+		]
+	},
+	"srvRules": {
+		"file": "app/server.mjs",
+		"start": 20,
+		"lines": [
+			"// 1. BUSINESS RULES",
+			"// ---------------------------------------------------------------------------------------",
+			"const FREE_SHIPPING_FROM_CENTS = 5000; // orders of €50.00 or more (after discount) ship for free",
+			"const SHIPPING_CENTS = 499;",
+			"const MAX_QUANTITY_PER_BOOK = 10;",
+			"const PROMO_CODES = { WELCOME10: 10, BOOKWORM20: 20 };",
+			"const GENRES = ['Fiction', 'Fantasy', 'Science', 'History', 'Technology', 'Kids'];",
+			""
+		]
+	},
+	"srvAuthHelpers": {
+		"file": "app/server.mjs",
+		"start": 112,
+		"lines": [
+			"// Who is calling? Reads \"Authorization: Bearer <token>\" and looks the token up.",
+			"// No token, or a token from a logged-out session -> 401.",
+			"function currentUser(req) {",
+			"  const token = (req.headers.authorization ?? '').replace(/^Bearer\\s+/i, '');",
+			"  const user = users.find((u) => u.id === sessions.get(token));",
+			"  if (!user) throw new HttpError(401, 'Authentication required');",
+			"  return { user, token };",
+			"}",
+			"",
+			"// Logged in (else 401) AND an admin (else 403).",
+			"function requireAdmin(req) {",
+			"  const { user } = currentUser(req);",
+			"  if (user.role !== 'admin') throw new HttpError(403, 'Admin role required');",
+			"  return user;",
+			"}"
+		]
+	},
+	"srvPrice": {
+		"file": "app/server.mjs",
+		"start": 167,
+		"lines": [
+			"// The single source of truth for prices: the cart page, the checkout page and orders all use it.",
+			"// Order of the rules: subtotal -> minus discount -> shipping is decided on what is LEFT.",
+			"function priceSummary(items, percent = 0) {",
+			"  const subtotal = items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);",
+			"  const discount = Math.round((subtotal * percent) / 100);",
+			"  const afterDiscount = subtotal - discount;",
+			"  const shipping = items.length === 0 || afterDiscount >= FREE_SHIPPING_FROM_CENTS ? 0 : SHIPPING_CENTS;",
+			"  return {",
+			"    subtotal: money(subtotal),",
+			"    discountPercent: percent,",
+			"    discount: money(discount),",
+			"    shipping: money(shipping),",
+			"    total: money(afterDiscount + shipping),",
+			"  };",
+			"}",
+			"",
+			"// The cart as the API returns it: lines with current book prices, item count and totals.",
+			"function cartView(userId, percent = 0) {",
+			"  const lines = (carts.get(userId) ?? []).map(({ bookId, quantity }) => {",
+			"    const book = findBook(bookId);",
+			"    return { bookId, title: book.title, priceCents: book.priceCents, quantity };",
+			"  });",
+			"  return {",
+			"    items: lines.map(({ priceCents, ...line }) => ({ ...line, price: money(priceCents), lineTotal: money(priceCents * line.quantity) })),",
+			"    itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),",
+			"    ...priceSummary(lines, percent),",
+			"  };",
+			"}",
+			"",
+			"// 1 to 10 copies of one book; anything else (0, 11, 1.5, \"2\") -> 400.",
+			"function validateQuantity(quantity) {",
+			"  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_BOOK) {",
+			"    throw new HttpError(400, `Quantity must be a whole number from 1 to ${MAX_QUANTITY_PER_BOOK}`);",
+			"  }",
+			"}",
+			"",
+			"// Not enough copies is a conflict with the current state of the shop -> 409.",
+			"function ensureStock(book, quantity) {",
+			"  if (book.stock === 0) throw new HttpError(409, `\"${book.title}\" is out of stock`);",
+			"  if (quantity > book.stock) throw new HttpError(409, `Only ${book.stock} left in stock for \"${book.title}\"`);",
+			"}",
+			"",
+			"function findOwnOrder(req, id) {",
+			"  const { user } = currentUser(req);",
+			"  const order = orders.find((o) => o.id === Number(id));",
+			"  // Other customers' orders are reported as \"not found\" so their ids do not leak.",
+			"  if (!order || (order.userId !== user.id && user.role !== 'admin')) throw new HttpError(404, `Order ${id} not found`);",
+			"  return order;",
+			"}"
+		]
+	},
+	"srvAuth": {
+		"file": "app/server.mjs",
+		"start": 242,
+		"lines": [
+			"  ['POST', '/api/auth/login', async ({ req }) => {",
+			"    const { email, password } = await readJson(req);",
+			"    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {",
+			"      throw new HttpError(400, 'Email and password are required');",
+			"    }",
+			"    const user = users.find((u) => u.email === email.trim().toLowerCase() && u.password === password);",
+			"    if (!user) throw new HttpError(401, 'Invalid email or password');",
+			"    const token = randomUUID();",
+			"    sessions.set(token, user.id);",
+			"    return [200, { token, user: publicUser(user) }];",
+			"  }],",
+			"",
+			"  ['POST', '/api/auth/logout', ({ req }) => {",
+			"    sessions.delete(currentUser(req).token);",
+			"    return [204];",
+			"  }],",
+			"",
+			"  ['GET', '/api/auth/me', ({ req }) => [200, publicUser(currentUser(req).user)]],"
+		]
+	},
+	"srvCart": {
+		"file": "app/server.mjs",
+		"start": 321,
+		"lines": [
+			"  // ----- Cart (one per user) -----",
+			"  ['GET', '/api/cart', ({ req, query }) => {",
+			"    const { user } = currentUser(req);",
+			"    return [200, cartView(user.id, promoPercent(query.get('promo')))];",
+			"  }],",
+			"",
+			"  ['POST', '/api/cart/items', async ({ req }) => {",
+			"    const { user } = currentUser(req);",
+			"    const { bookId, quantity = 1 } = await readJson(req);",
+			"    validateQuantity(quantity);",
+			"    const book = findBook(bookId);",
+			"    const items = carts.get(user.id) ?? [];",
+			"    const existing = items.find((i) => i.bookId === book.id);",
+			"    const newQuantity = (existing?.quantity ?? 0) + quantity;",
+			"    validateQuantity(newQuantity);",
+			"    ensureStock(book, newQuantity);",
+			"    if (existing) existing.quantity = newQuantity;",
+			"    else items.push({ bookId: book.id, quantity });",
+			"    carts.set(user.id, items);",
+			"    return [201, cartView(user.id)];",
+			"  }],"
+		]
+	},
+	"srvOrders": {
+		"file": "app/server.mjs",
+		"start": 363,
+		"lines": [
+			"  // ----- Orders -----",
+			"  ['POST', '/api/orders', async ({ req }) => {",
+			"    const { user } = currentUser(req);",
+			"    const { shipping = {}, promoCode } = await readJson(req);",
+			"    const items = carts.get(user.id) ?? [];",
+			"    if (items.length === 0) throw new HttpError(400, 'Your cart is empty');",
+			"    if (!isJsonObject(shipping)) throw new HttpError(400, 'Shipping details must be a JSON object');",
+			"",
+			"    const errors = [];",
+			"    if (typeof shipping.fullName !== 'string' || !shipping.fullName.trim()) errors.push('Full name is required');",
+			"    if (typeof shipping.address !== 'string' || !shipping.address.trim()) errors.push('Address is required');",
+			"    if (typeof shipping.city !== 'string' || !shipping.city.trim()) errors.push('City is required');",
+			"    if (typeof shipping.postcode !== 'string' || !/^\\d{4}$/.test(shipping.postcode.trim())) {",
+			"      errors.push('Postcode must be exactly 4 digits');",
+			"    }",
+			"    if (errors.length) throw new HttpError(400, errors.join('; '));",
+			"    const percent = promoPercent(promoCode);",
+			"",
+			"    // Re-check stock at checkout: another customer may have bought the last copies.",
+			"    for (const item of items) ensureStock(findBook(item.bookId), item.quantity);",
+			"",
+			"    const lines = items.map(({ bookId, quantity }) => {",
+			"      const book = findBook(bookId);",
+			"      book.stock -= quantity;",
+			"      return { bookId, title: book.title, priceCents: book.priceCents, quantity };",
+			"    });",
+			"    const order = {",
+			"      id: nextOrderId++,",
+			"      userId: user.id,",
+			"      status: 'placed',",
+			"      createdAt: new Date().toISOString(),",
+			"      // Not \"shipping\": that name is the shipping PRICE from priceSummary() below.",
+			"      shippingAddress: {",
+			"        fullName: shipping.fullName.trim(),",
+			"        address: shipping.address.trim(),",
+			"        city: shipping.city.trim(),",
+			"        postcode: shipping.postcode.trim(),",
+			"      },",
+			"      promoCode: percent ? String(promoCode).trim().toUpperCase() : null,",
+			"      items: lines.map(({ priceCents, ...line }) => ({ ...line, price: money(priceCents), lineTotal: money(priceCents * line.quantity) })),",
+			"      ...priceSummary(lines, percent),",
+			"    };",
+			"    orders.push(order);",
+			"    carts.set(user.id, []);",
+			"    return [201, order, { Location: `/api/orders/${order.id}` }];",
+			"  }],",
+			"",
+			"  ['GET', '/api/orders', ({ req }) => {",
+			"    const { user } = currentUser(req);",
+			"    return [200, orders.filter((o) => o.userId === user.id).sort((a, b) => b.id - a.id)];",
+			"  }],",
+			"",
+			"  ['GET', '/api/orders/:id', ({ req, params }) => [200, findOwnOrder(req, params.id)]],",
+			"",
+			"  ['POST', '/api/orders/:id/cancel', ({ req, params }) => {",
+			"    const order = findOwnOrder(req, params.id);",
+			"    if (order.status !== 'placed') throw new HttpError(409, `Order ${order.id} is already ${order.status}`);",
+			"    order.status = 'cancelled';",
+			"    for (const item of order.items) {",
+			"      const book = books.find((b) => b.id === item.bookId);",
+			"      if (book) book.stock += item.quantity;",
+			"    }",
+			"    return [200, order];"
+		]
+	},
+	"srvMain": {
+		"file": "app/server.mjs",
+		"start": 465,
+		"lines": [
+			"// 6. SERVER: try an API route first, then a static file, otherwise answer 404.",
+			"// ---------------------------------------------------------------------------------------",
+			"const server = createServer(async (req, res) => {",
+			"  const url = new URL(req.url, `http://${req.headers.host}`);",
+			"  try {",
+			"    const route = matchRoute(req.method, url.pathname);",
+			"    if (route) {",
+			"      const [status, body, headers] = await route.handler({ req, params: route.params, query: url.searchParams });",
+			"      return send(res, status, body, headers);",
+			"    }",
+			"    if (req.method === 'GET' && (await serveStatic(res, url.pathname))) return;",
+			"    throw new HttpError(404, `No route for ${req.method} ${url.pathname}`);",
+			"  } catch (error) {",
+			"    if (error instanceof HttpError) return send(res, error.status, { error: error.message });",
+			"    console.error(error);",
+			"    send(res, 500, { error: 'Internal server error' });",
+			"  }",
+			"});",
+			"",
+			"server.listen(PORT, () => console.log(`BookNest is running on http://localhost:${PORT}`));"
+		]
+	},
+	"appjs": {
+		"file": "app/public/app.js",
+		"start": 1,
+		"lines": [
+			"// DEVELOPMENT: Shared browser code for every BookNest page: API calls, session, header, formatting.",
+			"//",
+			"// The session token is kept in localStorage under \"booknest.token\" (so Playwright's",
+			"// storageState can save and restore a logged-in session).",
+			"",
+			"const TOKEN_KEY = 'booknest.token';",
+			"const USER_KEY = 'booknest.user';",
+			"",
+			"// The logged-in user lives in the browser's localStorage. Getters read it fresh every time.",
+			"export const session = {",
+			"  get token() {",
+			"    return localStorage.getItem(TOKEN_KEY);",
+			"  },",
+			"  get user() {",
+			"    const raw = localStorage.getItem(USER_KEY);",
+			"    return raw ? JSON.parse(raw) : null;",
+			"  },",
+			"  save(token, user) {",
+			"    localStorage.setItem(TOKEN_KEY, token);",
+			"    localStorage.setItem(USER_KEY, JSON.stringify(user));",
+			"  },",
+			"  clear() {",
+			"    localStorage.removeItem(TOKEN_KEY);",
+			"    localStorage.removeItem(USER_KEY);",
+			"  },",
+			"};",
+			"",
+			"export class ApiError extends Error {",
+			"  constructor(status, message) {",
+			"    super(message);",
+			"    this.status = status;",
+			"  }",
+			"}",
+			"",
+			"// Every page talks to the server through this one function:",
+			"// it adds the token, sends JSON, and throws an ApiError with the server's message on 4xx/5xx.",
+			"export async function api(method, path, body) {",
+			"  const headers = { 'Content-Type': 'application/json' };",
+			"  if (session.token) headers.Authorization = `Bearer ${session.token}`;",
+			"  const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });",
+			"  const data = response.status === 204 ? null : await response.json();",
+			"  if (response.status === 401 && session.token) session.clear(); // expired or logged-out token",
+			"  if (!response.ok) throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`);",
+			"  return data;",
+			"}",
+			"",
+			"export const formatPrice = (value) => `€${Number(value).toFixed(2)}`;",
+			"",
+			"export function escapeHtml(value) {",
+			"  return String(value).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);",
+			"}",
+			"",
+			"// Shows a success or error message in the page's <p role=\"status\" id=\"message\"> element.",
+			"export function showMessage(text, type = 'success') {",
+			"  const message = document.getElementById('message');",
+			"  message.textContent = text;",
+			"  message.className = `message ${type}`;",
+			"  message.hidden = false;",
+			"}",
+			"",
+			"// Pages that need a logged-in user call this first. Guests are sent to the login page",
+			"// and come back afterwards via ?returnTo=.",
+			"export function requireLogin() {",
+			"  if (session.token) return true;",
+			"  location.href = `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;",
+			"  return false;",
+			"}",
+			"",
+			"export async function refreshCartBadge() {",
+			"  const badge = document.getElementById('cart-count');",
+			"  if (!badge) return;",
+			"  if (!session.token) return (badge.textContent = '0');",
+			"  try {",
+			"    badge.textContent = String((await api('GET', '/api/cart')).itemCount);",
+			"  } catch {",
+			"    badge.textContent = '0';",
+			"  }",
+			"}",
+			"",
+			"// Builds the same header on every page: links, cart badge, \"Hello, <name>\" and Log out.",
+			"function renderHeader() {",
+			"  const header = document.createElement('header');",
+			"  const user = session.user;",
+			"  header.innerHTML = `",
+			"    <a class=\"brand\" href=\"/\">📚 BookNest<\/a>",
+			"    <nav aria-label=\"Main\">",
+			"      <a href=\"/\">Catalog<\/a>",
+			"      ${user ? '<a href=\"/orders\">My orders<\/a>' : ''}",
+			"      ${user?.role === 'admin' ? '<a href=\"/admin\">Admin<\/a>' : ''}",
+			"      <a href=\"/cart\" aria-label=\"Cart\">🛒 Cart (<span id=\"cart-count\" data-testid=\"cart-count\">0<\/span>)<\/a>",
+			"    <\/nav>",
+			"    <div class=\"account\">",
+			"      ${user",
+			"        ? `<span data-testid=\"current-user\">Hello, ${escapeHtml(user.name)}<\/span> <button type=\"button\" id=\"logout\">Log out<\/button>`",
+			"        : '<a href=\"/login\">Log in<\/a> <a href=\"/register\">Register<\/a>'}",
+			"    <\/div>`;",
+			"  document.body.prepend(header);",
+			"  header.querySelector('#logout')?.addEventListener('click', async () => {",
+			"    try {",
+			"      await api('POST', '/api/auth/logout');",
+			"    } finally {",
+			"      session.clear();",
+			"      location.href = '/login?loggedOut=1';",
+			"    }",
+			"  });",
+			"  refreshCartBadge();",
+			"}",
+			"",
+			"renderHeader();"
+		]
+	},
+	"login": {
+		"file": "app/public/login.html",
+		"start": 22,
+		"lines": [
+			"  <script type=\"module\">",
+			"    import { api, session, showMessage } from '/app.js';",
+			"",
+			"    const params = new URLSearchParams(location.search);",
+			"    if (params.has('loggedOut')) showMessage('You have been logged out');",
+			"    if (params.has('registered')) showMessage('Account created. You can log in now.');",
+			"",
+			"    document.getElementById('login-form').addEventListener('submit', async (event) => {",
+			"      event.preventDefault();",
+			"      const form = event.target;",
+			"      try {",
+			"        const { token, user } = await api('POST', '/api/auth/login', {",
+			"          email: form.email.value,",
+			"          password: form.password.value,",
+			"        });",
+			"        session.save(token, user);",
+			"        const returnTo = params.get('returnTo');",
+			"        location.href = returnTo?.startsWith('/') ? returnTo : '/';",
+			"      } catch (error) {",
+			"        showMessage(error.message, 'error');",
+			"      }",
+			"    });",
+			"  <\/script>"
+		]
+	},
+	"book": {
+		"file": "app/public/book.html",
+		"start": 37,
+		"lines": [
+			"      article.querySelector('#add-form').addEventListener('submit', async (event) => {",
+			"        event.preventDefault();",
+			"        if (!session.token) {",
+			"          location.href = `/login?returnTo=${encodeURIComponent(location.pathname)}`;",
+			"          return;",
+			"        }",
+			"        const quantity = Number(event.target.quantity.value);",
+			"        try {",
+			"          await api('POST', '/api/cart/items', { bookId: id, quantity });",
+			"          showMessage(`${quantity} × \"${book.title}\" added to your cart`);",
+			"          refreshCartBadge();",
+			"        } catch (error) {",
+			"          showMessage(error.message, 'error');",
+			"        }",
+			"      });"
+		]
+	},
+	"checkout": {
+		"file": "app/public/checkout.html",
+		"start": 67,
+		"lines": [
+			"    document.getElementById('checkout-form').addEventListener('submit', async (event) => {",
+			"      event.preventDefault();",
+			"      const form = event.target;",
+			"      try {",
+			"        const order = await api('POST', '/api/orders', {",
+			"          promoCode: promoCode || undefined,",
+			"          shipping: {",
+			"            fullName: form.fullName.value,",
+			"            address: form.address.value,",
+			"            city: form.city.value,",
+			"            postcode: form.postcode.value,",
+			"          },",
+			"        });",
+			"        location.href = `/orders/${order.id}?placed=1`;",
+			"      } catch (error) {",
+			"        showMessage(error.message, 'error');",
+			"      }",
+			"    });",
+			"",
+			"    if (requireLogin()) await renderSummary();"
+		]
+	},
+	"order": {
+		"file": "app/public/order.html",
+		"start": 17,
+		"lines": [
+			"  <script type=\"module\">",
+			"    import { api, requireLogin, formatPrice, escapeHtml, showMessage } from '/app.js';",
+			"",
+			"    const id = Number(location.pathname.split('/').pop());",
+			"    const container = document.getElementById('order');",
+			"",
+			"    function render(order) {",
+			"      container.innerHTML = `",
+			"        <h1>Order #${order.id}<\/h1>",
+			"        <p>Status: <strong data-testid=\"order-status\">${order.status}<\/strong><\/p>",
+			"        <table aria-label=\"Order items\">",
+			"          <thead><tr><th>Book<\/th><th>Price<\/th><th>Quantity<\/th><th>Line total<\/th><\/tr><\/thead>",
+			"          <tbody>",
+			"            ${order.items.map((item) => `",
+			"              <tr data-testid=\"order-item\">",
+			"                <td>${escapeHtml(item.title)}<\/td><td>${formatPrice(item.price)}<\/td><td>${item.quantity}<\/td><td>${formatPrice(item.lineTotal)}<\/td>",
+			"              <\/tr>`).join('')}",
+			"          <\/tbody>",
+			"        <\/table>",
+			"        <dl class=\"summary\" aria-label=\"Order summary\">",
+			"          <dt>Subtotal<\/dt><dd data-testid=\"subtotal\">${formatPrice(order.subtotal)}<\/dd>",
+			"          ${order.discount ? `<dt>Discount (${escapeHtml(order.promoCode)})<\/dt><dd data-testid=\"discount\">-${formatPrice(order.discount)}<\/dd>` : ''}",
+			"          <dt>Shipping<\/dt><dd data-testid=\"shipping\">${order.shipping === 0 ? 'FREE' : formatPrice(order.shipping)}<\/dd>",
+			"          <dt class=\"total\">Total<\/dt><dd class=\"total\" data-testid=\"total\">${formatPrice(order.total)}<\/dd>",
+			"        <\/dl>",
+			"        <h2>Ship to<\/h2>",
+			"        <address data-testid=\"shipping-address\">",
+			"          ${escapeHtml(order.shippingAddress.fullName)}<br />${escapeHtml(order.shippingAddress.address)}<br />${escapeHtml(order.shippingAddress.postcode)} ${escapeHtml(order.shippingAddress.city)}",
+			"        <\/address>",
+			"        ${order.status === 'placed' ? '<p><button type=\"button\" class=\"danger\" id=\"cancel\">Cancel order<\/button><\/p>' : ''}`;",
+			"",
+			"      container.querySelector('#cancel')?.addEventListener('click', async () => {",
+			"        if (!confirm(`Cancel order #${order.id}?`)) return;",
+			"        try {",
+			"          render(await api('POST', `/api/orders/${order.id}/cancel`));",
+			"          showMessage(`Order #${order.id} was cancelled`);",
+			"        } catch (error) {",
+			"          showMessage(error.message, 'error');",
+			"        }",
+			"      });",
+			"    }",
+			"",
+			"    if (requireLogin()) {",
+			"      try {",
+			"        render(await api('GET', `/api/orders/${id}`));",
+			"        if (new URLSearchParams(location.search).has('placed')) showMessage('Thank you! Your order has been placed.');",
+			"      } catch (error) {",
+			"        container.innerHTML = `<h1>Order not found<\/h1><p>${escapeHtml(error.message)}<\/p>`;",
+			"      }",
+			"    }",
+			"  <\/script>"
+		]
+	}
+};
+
+// ===================================================================================
+// 3. VALUES shown in the side panel
+// ===================================================================================
+const SCOPES = {
+	"loginBody": {
+		"kind": "page",
+		"title": "POST /api/auth/login",
+		"note": "request body",
+		"label": "JSON",
+		"vars": [
+			[
+				"email",
+				"'customer@booknest.test'"
+			],
+			[
+				"password",
+				"'Customer123!'"
+			]
+		]
+	},
+	"session": {
+		"kind": "routes",
+		"title": "sessions",
+		"note": "server memory: token → user id",
+		"label": "Map",
+		"vars": [
+			[
+				"'5b1e…'",
+				"2  (Maria Petrova)"
+			]
+		]
+	},
+	"loginRes": {
+		"kind": "ok",
+		"title": "response",
+		"note": "200 OK",
+		"label": "body",
+		"vars": [
+			[
+				"token",
+				"'5b1e…' (randomUUID)"
+			],
+			[
+				"user",
+				"{ id: 2, name: 'Maria Petrova', role: 'customer' }"
+			],
+			[
+				"password?",
+				"never sent back: publicUser() drops it"
+			]
+		]
+	},
+	"storage": {
+		"kind": "file",
+		"title": "localStorage",
+		"note": "http://localhost:3003",
+		"label": "keys",
+		"vars": [
+			[
+				"booknest.token",
+				"'5b1e…'"
+			],
+			[
+				"booknest.user",
+				"{\"id\":2,\"name\":\"Maria Petrova\",…}"
+			]
+		]
+	},
+	"header": {
+		"kind": "appjs",
+		"title": "every later api() call",
+		"note": "app.js",
+		"label": "headers",
+		"vars": [
+			[
+				"Content-Type",
+				"application/json"
+			],
+			[
+				"Authorization",
+				"'Bearer 5b1e…'"
+			]
+		]
+	},
+	"wrongPw": {
+		"kind": "error",
+		"title": "wrong password",
+		"note": "POST /api/auth/login",
+		"label": "response",
+		"vars": [
+			[
+				"status",
+				"401"
+			],
+			[
+				"body",
+				"{ error: 'Invalid email or password' }"
+			],
+			[
+				"page",
+				"shows the message, stays on /login"
+			]
+		]
+	},
+	"noToken": {
+		"kind": "error",
+		"title": "no or old token",
+		"note": "any protected route",
+		"label": "response",
+		"vars": [
+			[
+				"GET /api/cart (no header)",
+				"401 { error: 'Authentication required' }"
+			],
+			[
+				"customer → POST /api/books",
+				"403 { error: 'Admin role required' }"
+			],
+			[
+				"api() on 401",
+				"clears localStorage (the token is dead)"
+			]
+		]
+	},
+	"logout": {
+		"kind": "routes",
+		"title": "after Log out",
+		"note": "POST /api/auth/logout → 204",
+		"label": "state",
+		"vars": [
+			[
+				"sessions",
+				"'5b1e…' deleted"
+			],
+			[
+				"localStorage",
+				"cleared"
+			],
+			[
+				"old token",
+				"now gets 401 everywhere"
+			]
+		]
+	},
+	"state": {
+		"kind": "file",
+		"title": "storageState file",
+		"note": "what Playwright can save",
+		"label": "contains",
+		"vars": [
+			[
+				"origins[0].origin",
+				"'http://localhost:3003'"
+			],
+			[
+				"localStorage",
+				"booknest.token, booknest.user"
+			],
+			[
+				"use it as",
+				"use: { storageState: '…json' } → the test starts logged in"
+			]
+		]
+	},
+	"addBody": {
+		"kind": "page",
+		"title": "POST /api/cart/items",
+		"note": "from the book page",
+		"label": "JSON",
+		"vars": [
+			[
+				"bookId",
+				"4  (Dragons of the North, €18.00, stock 30)"
+			],
+			[
+				"quantity",
+				"2"
+			]
+		]
+	},
+	"qtyRules": {
+		"kind": "rules",
+		"title": "validateQuantity()",
+		"note": "per book, after adding",
+		"label": "examples",
+		"vars": [
+			[
+				"1 … 10",
+				"OK"
+			],
+			[
+				"0, 11, 1.5, \"2\"",
+				"400 'Quantity must be a whole number from 1 to 10'"
+			],
+			[
+				"8 in cart + 3 more",
+				"400: 11 is more than 10"
+			]
+		]
+	},
+	"stockRules": {
+		"kind": "rules",
+		"title": "ensureStock()",
+		"note": "stock is checked, not reserved",
+		"label": "examples",
+		"vars": [
+			[
+				"Midnight Library Cats (stock 0)",
+				"409 'is out of stock'"
+			],
+			[
+				"Tiny Machines (stock 3), ask 4",
+				"409 'Only 3 left in stock…'"
+			],
+			[
+				"adding to the cart",
+				"does NOT reduce stock"
+			]
+		]
+	},
+	"price2": {
+		"kind": "data",
+		"title": "priceSummary()",
+		"note": "2 × €18.00, no promo",
+		"label": "in cents",
+		"vars": [
+			[
+				"subtotal",
+				"3600  → 36.00"
+			],
+			[
+				"discount",
+				"0"
+			],
+			[
+				"afterDiscount",
+				"3600  (< 5000)"
+			],
+			[
+				"shipping",
+				"499  → 4.99"
+			],
+			[
+				"total",
+				"4099  → 40.99"
+			]
+		]
+	},
+	"price3": {
+		"kind": "data",
+		"title": "priceSummary()",
+		"note": "3 × €18.00, no promo",
+		"label": "in cents",
+		"vars": [
+			[
+				"subtotal",
+				"5400  → 54.00"
+			],
+			[
+				"afterDiscount",
+				"5400  (≥ 5000)"
+			],
+			[
+				"shipping",
+				"0  → FREE"
+			],
+			[
+				"total",
+				"5400  → 54.00"
+			]
+		]
+	},
+	"price3promo": {
+		"kind": "data",
+		"title": "priceSummary()",
+		"note": "3 × €18.00 + WELCOME10",
+		"label": "in cents",
+		"vars": [
+			[
+				"subtotal",
+				"5400  → 54.00"
+			],
+			[
+				"discount",
+				"540  (10 %)"
+			],
+			[
+				"afterDiscount",
+				"4860  (< 5000 again!)"
+			],
+			[
+				"shipping",
+				"499  → 4.99"
+			],
+			[
+				"total",
+				"5359  → 53.59"
+			]
+		]
+	},
+	"cartRes": {
+		"kind": "ok",
+		"title": "response",
+		"note": "201 · cartView()",
+		"label": "body",
+		"vars": [
+			[
+				"items",
+				"[{ bookId: 4, title: 'Dragons…', price: 18, quantity: 2, lineTotal: 36 }]"
+			],
+			[
+				"itemCount",
+				"2  (the header badge)"
+			],
+			[
+				"subtotal / shipping / total",
+				"36 / 4.99 / 40.99"
+			]
+		]
+	},
+	"checkoutBody": {
+		"kind": "page",
+		"title": "POST /api/orders",
+		"note": "from the checkout form",
+		"label": "JSON",
+		"vars": [
+			[
+				"promoCode",
+				"'WELCOME10' (optional)"
+			],
+			[
+				"shipping.fullName",
+				"'Maria Ivanova'"
+			],
+			[
+				"shipping.address",
+				"'1 Vitosha Blvd'"
+			],
+			[
+				"shipping.city",
+				"'Sofia'"
+			],
+			[
+				"shipping.postcode",
+				"'1000'  (exactly 4 digits)"
+			]
+		]
+	},
+	"checkoutErr": {
+		"kind": "error",
+		"title": "checkout is refused",
+		"note": "nothing is saved",
+		"label": "when",
+		"vars": [
+			[
+				"empty cart",
+				"400 'Your cart is empty'"
+			],
+			[
+				"postcode 123",
+				"400 'Postcode must be exactly 4 digits'"
+			],
+			[
+				"several fields missing",
+				"400, messages joined with '; '"
+			],
+			[
+				"promo SAVE50",
+				"400 'Promo code is not valid'"
+			]
+		]
+	},
+	"race": {
+		"kind": "error",
+		"title": "stock re-check",
+		"note": "someone bought them first",
+		"label": "example",
+		"vars": [
+			[
+				"your cart",
+				"3 × The Glass Crown"
+			],
+			[
+				"stock now",
+				"2"
+			],
+			[
+				"response",
+				"409 'Only 2 left in stock…'"
+			],
+			[
+				"your cart",
+				"unchanged, no order created"
+			]
+		]
+	},
+	"placed": {
+		"kind": "ok",
+		"title": "order",
+		"note": "201 · Location: /api/orders/1001",
+		"label": "body",
+		"vars": [
+			[
+				"id / status",
+				"1001 / 'placed'"
+			],
+			[
+				"items",
+				"copied with the price at that moment"
+			],
+			[
+				"shippingAddress",
+				"{ fullName: 'Maria Ivanova', … }"
+			],
+			[
+				"subtotal … total",
+				"priceSummary() again"
+			],
+			[
+				"book stock",
+				"30 → 28"
+			],
+			[
+				"cart",
+				"emptied"
+			]
+		]
+	},
+	"orderPage": {
+		"kind": "page",
+		"title": "/orders/1001?placed=1",
+		"note": "order.html",
+		"label": "shows",
+		"vars": [
+			[
+				"message",
+				"'Thank you! Your order has been placed.'"
+			],
+			[
+				"status",
+				"'placed'"
+			],
+			[
+				"button",
+				"Cancel order (only while placed)"
+			]
+		]
+	},
+	"otherUser": {
+		"kind": "error",
+		"title": "another customer",
+		"note": "GET /api/orders/1001",
+		"label": "response",
+		"vars": [
+			[
+				"status",
+				"404, not 403"
+			],
+			[
+				"why",
+				"do not even reveal that order 1001 exists"
+			],
+			[
+				"admin",
+				"can see every order"
+			]
+		]
+	},
+	"cancel": {
+		"kind": "routes",
+		"title": "cancel",
+		"note": "POST /api/orders/1001/cancel",
+		"label": "results",
+		"vars": [
+			[
+				"1st call",
+				"200, status 'cancelled', stock 28 → 30"
+			],
+			[
+				"2nd call",
+				"409 'Order 1001 is already cancelled'"
+			],
+			[
+				"UI",
+				"asks confirm() first"
+			]
+		]
+	}
+};
+
+// ===================================================================================
+// 4. FLOWS
+//    Node states: idle | unused | running | used | busy | alive | finished | error | done
+//    Edge animations: [edgeId, kind, reverse?]. A reversed edge is the answer coming back.
+// ===================================================================================
+const PHASES = {
+	"start": [
+		"start",
+		"#94a3b8"
+	],
+	"ui": [
+		"UI",
+		"#60a5fa"
+	],
+	"http": [
+		"HTTP request",
+		"#7dd3fc"
+	],
+	"auth": [
+		"auth",
+		"#e879f9"
+	],
+	"rule": [
+		"business rule",
+		"#c4b5fd"
+	],
+	"price": [
+		"prices",
+		"#2dd4bf"
+	],
+	"save": [
+		"data saved",
+		"#fdba74"
+	],
+	"fail": [
+		"4xx error",
+		"#f87171"
+	],
+	"test": [
+		"for your tests",
+		"#facc15"
+	],
+	"done": [
+		"done",
+		"#22c55e"
+	]
+};
+
+const FLOWS = [
+	{
+		"id": "login",
+		"name": "Flow 1 · Login and session",
+		"hint": "login.html · app.js · /api/auth/*",
+		"edges": [
+			"config>server",
+			"spec>page",
+			"page>appjs",
+			"appjs>storage",
+			"storage>statefile",
+			"appjs>routes",
+			"routes>server",
+			"routes>auth",
+			"auth>server",
+			"auth>errors",
+			"spec>request",
+			"request>routes"
+		],
+		"steps": [
+			{
+				"phase": "start",
+				"title": "npm run start:final",
+				"text": "The server starts on port 3003 and fills its memory with 2 users and 12 books. There is no database: <b>every restart starts from the same data<\/b>. Your <code>webServer<\/code> config will run this for you.",
+				"set": {
+					"config": "running",
+					"server": "running"
+				},
+				"status": {
+					"server": "starting…"
+				},
+				"edges": [
+					[
+						"config>server",
+						"creates"
+					]
+				],
+				"code": [
+					"pkg",
+					[
+						17
+					]
+				],
+				"mem": []
+			},
+			{
+				"phase": "ui",
+				"title": "The user submits the login form",
+				"text": "<code>login.html<\/code> has a small script. On submit it calls <code>api('POST', '/api/auth/login', { email, password })<\/code>. Every BookNest page talks to the server the same way, through <code>api()<\/code>.",
+				"set": {
+					"config": "finished",
+					"server": "alive",
+					"spec": "used",
+					"page": "used",
+					"appjs": "running"
+				},
+				"edges": [
+					[
+						"spec>page",
+						"call"
+					],
+					[
+						"page>appjs",
+						"call"
+					]
+				],
+				"code": [
+					"login",
+					[
+						29,
+						33
+					]
+				],
+				"mem": [
+					"loginBody"
+				]
+			},
+			{
+				"phase": "http",
+				"title": "api() sends JSON",
+				"text": "<code>api()<\/code> sets <code>Content-Type: application/json<\/code>, adds a token <b>if there is one<\/b> (not yet), and calls <code>fetch<\/code>. In the browser DevTools → Network tab you can watch exactly this request.",
+				"set": {
+					"appjs": "busy",
+					"routes": "running"
+				},
+				"edges": [
+					[
+						"appjs>routes",
+						"request"
+					]
+				],
+				"code": [
+					"appjs",
+					[
+						37,
+						39,
+						40
+					]
+				],
+				"mem": [
+					"loginBody"
+				]
+			},
+			{
+				"phase": "auth",
+				"title": "The server checks the password and creates a session",
+				"text": "<code>matchRoute<\/code> finds the login route. If email and password match, the server makes a random <b>token<\/b> and remembers <code>token → user id<\/code> in the <code>sessions<\/code> map. The response has the token and the user, <b>without<\/b> the password.",
+				"set": {
+					"routes": "busy",
+					"server": "busy"
+				},
+				"status": {
+					"server": "sessions.set(token, 2)"
+				},
+				"edges": [
+					[
+						"routes>server",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"srvAuth",
+					[
+						242,
+						249,
+						250,
+						251
+					]
+				],
+				"mem": [
+					"session",
+					"loginRes"
+				]
+			},
+			{
+				"phase": "save",
+				"title": "The page saves the token in localStorage",
+				"text": "<code>session.save()<\/code> writes two keys. From now on the user is \"logged in\" because the token is in <code>localStorage<\/code>. The page redirects to <code>returnTo<\/code> or to the catalog, and the header shows <b>Hello, Maria Petrova<\/b>.",
+				"set": {
+					"routes": "alive",
+					"server": "alive",
+					"appjs": "used",
+					"storage": "used",
+					"page": "used"
+				},
+				"edges": [
+					[
+						"appjs>storage",
+						"uses"
+					]
+				],
+				"code": [
+					"login",
+					[
+						37,
+						39
+					]
+				],
+				"mem": [
+					"storage"
+				]
+			},
+			{
+				"phase": "auth",
+				"title": "Every later call sends: Authorization: Bearer …",
+				"text": "On the next page, <code>api()<\/code> finds the token and adds the header. The server's <code>currentUser()<\/code> reads it, looks it up in <code>sessions<\/code> and knows who is calling.",
+				"set": {
+					"storage": "alive",
+					"appjs": "busy",
+					"routes": "busy",
+					"auth": "running",
+					"server": "busy"
+				},
+				"status": {
+					"server": "GET /api/cart → 200"
+				},
+				"edges": [
+					[
+						"appjs>storage",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"request"
+					],
+					[
+						"routes>auth",
+						"call"
+					],
+					[
+						"auth>server",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"srvAuthHelpers",
+					[
+						114,
+						115,
+						116
+					]
+				],
+				"mem": [
+					"header"
+				]
+			},
+			{
+				"phase": "fail",
+				"title": "Wrong password → 401",
+				"text": "No user matches, so the route throws <code>HttpError(401, 'Invalid email or password')<\/code>. The main handler turns it into a <b>401<\/b> response with <code>{ error }<\/code>. <code>api()<\/code> throws, and the page shows the message.",
+				"set": {
+					"auth": "alive",
+					"routes": "busy",
+					"errors": "error",
+					"server": "alive",
+					"page": "error"
+				},
+				"edges": [
+					[
+						"appjs>routes",
+						"request"
+					],
+					[
+						"appjs>routes",
+						"error",
+						true
+					]
+				],
+				"code": [
+					"srvAuth",
+					[
+						248
+					]
+				],
+				"err": [
+					248
+				],
+				"mem": [
+					"wrongPw"
+				]
+			},
+			{
+				"phase": "fail",
+				"title": "No token → 401, not an admin → 403",
+				"text": "Protected routes call <code>currentUser()<\/code> (no valid token → <b>401<\/b>). Admin routes call <code>requireAdmin()<\/code> (a customer → <b>403<\/b>). Good negative API tests check both the code <b>and<\/b> the <code>error<\/code> message.",
+				"set": {
+					"page": "alive",
+					"routes": "busy",
+					"auth": "error",
+					"errors": "error"
+				},
+				"edges": [
+					[
+						"routes>auth",
+						"call"
+					],
+					[
+						"auth>errors",
+						"error"
+					],
+					[
+						"appjs>routes",
+						"error",
+						true
+					]
+				],
+				"code": [
+					"srvAuthHelpers",
+					[
+						117,
+						124
+					]
+				],
+				"err": [
+					117,
+					124
+				],
+				"mem": [
+					"noToken"
+				]
+			},
+			{
+				"phase": "save",
+				"title": "Log out kills the token on the server",
+				"text": "<b>Log out<\/b> calls <code>POST /api/auth/logout<\/code>: the server deletes the session (<b>204<\/b>), and the page clears <code>localStorage<\/code>. Even a copied token is now useless.",
+				"set": {
+					"auth": "used",
+					"errors": "alive",
+					"routes": "busy",
+					"server": "busy",
+					"storage": "used"
+				},
+				"status": {
+					"server": "sessions.delete(token)"
+				},
+				"edges": [
+					[
+						"appjs>routes",
+						"request"
+					],
+					[
+						"routes>auth",
+						"call"
+					],
+					[
+						"auth>server",
+						"uses"
+					],
+					[
+						"appjs>storage",
+						"uses"
+					]
+				],
+				"code": [
+					"appjs",
+					[
+						100,
+						42
+					]
+				],
+				"mem": [
+					"logout"
+				]
+			},
+			{
+				"phase": "test",
+				"title": "What this means for your tests",
+				"text": "Because the session is just <code>localStorage<\/code>, Playwright's <b>storageState<\/b> can save a logged-in browser once and reuse it, and <code>request<\/code> can log in through the API and send the token itself. Logging in through the form belongs in the tests <b>about<\/b> login.",
+				"set": {
+					"routes": "alive",
+					"server": "alive",
+					"storage": "used",
+					"statefile": "used",
+					"request": "used"
+				},
+				"edges": [
+					[
+						"storage>statefile",
+						"creates"
+					],
+					[
+						"spec>request",
+						"call"
+					],
+					[
+						"request>routes",
+						"request"
+					]
+				],
+				"code": [
+					"appjs",
+					[
+						3,
+						6
+					]
+				],
+				"mem": [
+					"state"
+				]
+			},
+			{
+				"phase": "done",
+				"title": "Login in one sentence",
+				"text": "<b>Password → token → localStorage → Bearer header → currentUser().<\/b> 401 means \"who are you?\", 403 means \"I know you, but no\".",
+				"set": {
+					"spec": "done",
+					"page": "finished",
+					"appjs": "finished",
+					"storage": "finished",
+					"statefile": "finished",
+					"request": "finished",
+					"routes": "finished",
+					"auth": "finished",
+					"errors": "finished",
+					"server": "alive"
+				},
+				"edges": [],
+				"code": [
+					"srvAuthHelpers",
+					[
+						114,
+						122
+					]
+				],
+				"mem": [
+					"header"
+				]
+			}
+		]
+	},
+	{
+		"id": "cart",
+		"name": "Flow 2 · Cart and prices",
+		"hint": "book.html · /api/cart · priceSummary()",
+		"edges": [
+			"config>server",
+			"spec>page",
+			"page>appjs",
+			"appjs>routes",
+			"routes>auth",
+			"routes>rules",
+			"rules>price",
+			"rules>server",
+			"rules>errors",
+			"routes>server"
+		],
+		"steps": [
+			{
+				"phase": "ui",
+				"title": "Add 2 copies to the cart",
+				"text": "On <code>/books/4<\/code> the user picks quantity 2 and clicks <b>Add to cart<\/b>. A guest is sent to <code>/login?returnTo=…<\/code> first. A logged-in user's page calls <code>POST /api/cart/items<\/code>.",
+				"set": {
+					"config": "finished",
+					"server": "alive",
+					"spec": "used",
+					"page": "used",
+					"appjs": "busy",
+					"routes": "running"
+				},
+				"edges": [
+					[
+						"spec>page",
+						"call"
+					],
+					[
+						"page>appjs",
+						"call"
+					],
+					[
+						"appjs>routes",
+						"request"
+					]
+				],
+				"code": [
+					"book",
+					[
+						39,
+						45
+					]
+				],
+				"mem": [
+					"addBody"
+				]
+			},
+			{
+				"phase": "auth",
+				"title": "Who owns this cart?",
+				"text": "The cart route first calls <code>currentUser()<\/code>. There is <b>one cart per user<\/b>, kept on the server, so the same cart shows up in another browser after logging in.",
+				"set": {
+					"routes": "busy",
+					"auth": "used"
+				},
+				"edges": [
+					[
+						"routes>auth",
+						"call"
+					]
+				],
+				"code": [
+					"srvCart",
+					[
+						327,
+						323
+					]
+				],
+				"mem": [
+					"addBody"
+				]
+			},
+			{
+				"phase": "rule",
+				"title": "Quantity rule: 1 to 10 per book",
+				"text": "<code>validateQuantity()<\/code> runs <b>twice<\/b>: on the quantity sent, and on the new total for that book. 8 in the cart + 3 more = 11 → <b>400<\/b>. These are perfect boundary values: 0, 1, 10, 11.",
+				"set": {
+					"auth": "alive",
+					"rules": "running"
+				},
+				"edges": [
+					[
+						"routes>rules",
+						"call"
+					]
+				],
+				"code": [
+					"srvCart",
+					[
+						330,
+						335
+					]
+				],
+				"mem": [
+					"qtyRules"
+				]
+			},
+			{
+				"phase": "rule",
+				"title": "Stock rule: 409 when there are not enough copies",
+				"text": "<code>ensureStock()<\/code> compares with the current stock. Not enough copies is a <b>conflict with the shop's state<\/b>, so the answer is <b>409<\/b>, not 400. Adding to the cart does <b>not<\/b> reduce stock; only placing an order does.",
+				"set": {
+					"rules": "busy",
+					"server": "busy"
+				},
+				"status": {
+					"server": "book 4: stock 30"
+				},
+				"edges": [
+					[
+						"rules>server",
+						"uses"
+					]
+				],
+				"code": [
+					"srvPrice",
+					[
+						204,
+						205,
+						206
+					]
+				],
+				"mem": [
+					"stockRules"
+				]
+			},
+			{
+				"phase": "fail",
+				"title": "A broken rule stops the request",
+				"text": "When a rule fails, it throws an <code>HttpError<\/code>. The cart stays as it was, and the page shows the server's message, e.g. <i>\"Midnight Library Cats\" is out of stock<\/i>. The <b>Add to cart<\/b> button is also disabled for books with stock 0.",
+				"set": {
+					"rules": "error",
+					"errors": "error",
+					"server": "alive"
+				},
+				"edges": [
+					[
+						"rules>errors",
+						"error"
+					],
+					[
+						"appjs>routes",
+						"error",
+						true
+					]
+				],
+				"code": [
+					"srvPrice",
+					[
+						205
+					]
+				],
+				"err": [
+					205
+				],
+				"mem": [
+					"stockRules"
+				]
+			},
+			{
+				"phase": "price",
+				"title": "2 × €18.00: shipping is charged",
+				"text": "With valid input, the line is saved and <code>cartView()<\/code> builds the answer using <code>priceSummary()<\/code>. Everything is in <b>cents<\/b>: 2 × 1800 = 3600. 3600 is below 5000, so shipping is 499. Total <b>€40.99<\/b>.",
+				"set": {
+					"rules": "used",
+					"errors": "alive",
+					"price": "running",
+					"routes": "busy",
+					"server": "busy"
+				},
+				"status": {
+					"server": "carts.set(2, …)"
+				},
+				"edges": [
+					[
+						"rules>price",
+						"call"
+					],
+					[
+						"routes>server",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"srvPrice",
+					[
+						169,
+						170,
+						173,
+						179
+					]
+				],
+				"mem": [
+					"price2",
+					"cartRes"
+				]
+			},
+			{
+				"phase": "price",
+				"title": "3 × €18.00: free shipping",
+				"text": "One more copy: subtotal 5400 ≥ 5000 (€50.00), so shipping is <b>0<\/b> and the page shows <b>FREE<\/b>. Total <b>€54.00<\/b>. The boundary is exactly €50.00: test both sides.",
+				"set": {
+					"price": "busy",
+					"routes": "alive",
+					"server": "alive"
+				},
+				"edges": [
+					[
+						"rules>price",
+						"call"
+					]
+				],
+				"code": [
+					"srvRules",
+					[
+						22,
+						23
+					]
+				],
+				"mem": [
+					"price3"
+				]
+			},
+			{
+				"phase": "price",
+				"title": "A promo code can bring shipping back",
+				"text": "The order of the rules matters: <b>subtotal → minus discount → shipping on what is left<\/b>. With <code>WELCOME10<\/code>: 5400 − 540 = 4860, which is below 5000 again, so shipping returns. Total <b>€53.59<\/b>. This is business case D4.",
+				"set": {
+					"price": "busy"
+				},
+				"edges": [
+					[
+						"rules>price",
+						"call"
+					]
+				],
+				"code": [
+					"srvPrice",
+					[
+						168,
+						171,
+						172,
+						173
+					]
+				],
+				"mem": [
+					"price3promo"
+				]
+			},
+			{
+				"phase": "done",
+				"title": "One function, every page",
+				"text": "The cart page, the checkout page and the saved order all use <b>the same<\/b> <code>priceSummary()<\/code>. So the numbers must match everywhere, and you can calculate the expected values yourself from the README rules.",
+				"set": {
+					"spec": "done",
+					"page": "finished",
+					"appjs": "finished",
+					"routes": "finished",
+					"auth": "finished",
+					"rules": "finished",
+					"price": "finished",
+					"errors": "finished",
+					"server": "alive"
+				},
+				"edges": [],
+				"code": [
+					"srvPrice",
+					[
+						167,
+						184,
+						192
+					]
+				],
+				"mem": [
+					"price2",
+					"price3",
+					"price3promo"
+				]
+			}
+		]
+	},
+	{
+		"id": "orders",
+		"name": "Flow 3 · Checkout and orders",
+		"hint": "checkout.html · /api/orders · order.html",
+		"edges": [
+			"config>server",
+			"spec>page",
+			"page>appjs",
+			"appjs>routes",
+			"routes>auth",
+			"routes>rules",
+			"rules>price",
+			"rules>server",
+			"rules>errors",
+			"routes>server",
+			"auth>errors"
+		],
+		"steps": [
+			{
+				"phase": "ui",
+				"title": "The user places the order",
+				"text": "On <code>/checkout<\/code> the form sends the shipping details and the optional promo code to <code>POST /api/orders<\/code>. The items are <b>not<\/b> sent: the server takes them from this user's cart.",
+				"set": {
+					"config": "finished",
+					"server": "alive",
+					"spec": "used",
+					"page": "used",
+					"appjs": "busy",
+					"routes": "running"
+				},
+				"edges": [
+					[
+						"spec>page",
+						"call"
+					],
+					[
+						"page>appjs",
+						"call"
+					],
+					[
+						"appjs>routes",
+						"request"
+					]
+				],
+				"code": [
+					"checkout",
+					[
+						71,
+						72,
+						77
+					]
+				],
+				"mem": [
+					"checkoutBody"
+				]
+			},
+			{
+				"phase": "rule",
+				"title": "Validate the cart, the address and the promo code",
+				"text": "An empty cart → 400. Every address field is required and the postcode must be <b>exactly 4 digits<\/b>. All errors are collected and returned <b>together<\/b>, joined with \"; \". An unknown promo code → 400.",
+				"set": {
+					"routes": "busy",
+					"auth": "used",
+					"rules": "running"
+				},
+				"edges": [
+					[
+						"routes>auth",
+						"call"
+					],
+					[
+						"routes>rules",
+						"call"
+					]
+				],
+				"code": [
+					"srvOrders",
+					[
+						368,
+						369,
+						376,
+						378,
+						379
+					]
+				],
+				"mem": [
+					"checkoutErr"
+				]
+			},
+			{
+				"phase": "fail",
+				"title": "Stock is checked again",
+				"text": "Between \"add to cart\" and \"place order\", another customer may have bought the last copies. So checkout calls <code>ensureStock()<\/code> <b>again<\/b> for every line. Not enough → <b>409<\/b>, and nothing is saved.",
+				"set": {
+					"auth": "alive",
+					"rules": "error",
+					"errors": "error",
+					"server": "busy"
+				},
+				"status": {
+					"server": "book 5: stock 2"
+				},
+				"edges": [
+					[
+						"rules>server",
+						"uses"
+					],
+					[
+						"rules>errors",
+						"error"
+					],
+					[
+						"appjs>routes",
+						"error",
+						true
+					]
+				],
+				"code": [
+					"srvOrders",
+					[
+						381,
+						382
+					]
+				],
+				"err": [
+					382
+				],
+				"mem": [
+					"race"
+				]
+			},
+			{
+				"phase": "save",
+				"title": "The order is created, stock goes down, the cart is emptied",
+				"text": "All checks passed. Now the stock is reduced, the order gets an id (from 1001), the prices are calculated by <code>priceSummary()<\/code> and the cart is emptied. The answer is <b>201<\/b> with a <code>Location<\/code> header.",
+				"set": {
+					"rules": "used",
+					"errors": "alive",
+					"price": "used",
+					"routes": "busy",
+					"server": "busy"
+				},
+				"status": {
+					"server": "orders.push · stock 30 → 28"
+				},
+				"edges": [
+					[
+						"rules>price",
+						"call"
+					],
+					[
+						"routes>server",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"srvOrders",
+					[
+						386,
+						392,
+						395,
+						403,
+						406,
+						407
+					]
+				],
+				"mem": [
+					"placed"
+				]
+			},
+			{
+				"phase": "ui",
+				"title": "Redirect to the confirmation page",
+				"text": "The checkout page redirects to <code>/orders/1001?placed=1<\/code>. <code>order.html<\/code> loads the order with <code>GET /api/orders/1001<\/code> and, because of <code>?placed=1<\/code>, shows the thank-you message.",
+				"set": {
+					"routes": "alive",
+					"server": "alive",
+					"price": "alive",
+					"page": "used",
+					"appjs": "busy"
+				},
+				"edges": [
+					[
+						"page>appjs",
+						"call"
+					],
+					[
+						"appjs>routes",
+						"request"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"order",
+					[
+						61,
+						62,
+						26
+					]
+				],
+				"mem": [
+					"orderPage"
+				]
+			},
+			{
+				"phase": "fail",
+				"title": "Someone else's order → 404",
+				"text": "<code>findOwnOrder()<\/code> answers <b>404<\/b> (not 403) when another customer asks for your order, so they cannot even learn that it exists. An admin can see every order. A nice API test: user B asks for user A's order.",
+				"set": {
+					"page": "alive",
+					"routes": "busy",
+					"auth": "used",
+					"errors": "error"
+				},
+				"edges": [
+					[
+						"routes>auth",
+						"call"
+					],
+					[
+						"auth>errors",
+						"error"
+					],
+					[
+						"appjs>routes",
+						"error",
+						true
+					]
+				],
+				"code": [
+					"srvPrice",
+					[
+						209,
+						212,
+						213
+					]
+				],
+				"err": [
+					213
+				],
+				"mem": [
+					"otherUser"
+				]
+			},
+			{
+				"phase": "save",
+				"title": "Cancel: stock comes back, only once",
+				"text": "<b>Cancel order<\/b> first shows a native <code>confirm()<\/code> (handle it in your test!). The server sets the status to <code>cancelled<\/code> and returns the copies to stock. A second cancel → <b>409<\/b>.",
+				"set": {
+					"auth": "alive",
+					"errors": "alive",
+					"routes": "busy",
+					"rules": "used",
+					"server": "busy"
+				},
+				"status": {
+					"server": "stock 28 → 30"
+				},
+				"edges": [
+					[
+						"appjs>routes",
+						"request"
+					],
+					[
+						"routes>rules",
+						"call"
+					],
+					[
+						"routes>server",
+						"uses"
+					],
+					[
+						"appjs>routes",
+						"returns",
+						true
+					]
+				],
+				"code": [
+					"srvOrders",
+					[
+						417,
+						419,
+						420,
+						423
+					]
+				],
+				"mem": [
+					"cancel"
+				]
+			},
+			{
+				"phase": "test",
+				"title": "What this means for your tests",
+				"text": "A full checkout touches login, cart, prices, validation and stock. Prepare the cart <b>through the API<\/b>, test the checkout <b>in the UI<\/b>, and use your own data: tests running in parallel share the same stock.",
+				"set": {
+					"routes": "alive",
+					"rules": "alive",
+					"server": "alive"
+				},
+				"edges": [],
+				"code": [
+					"srvMain",
+					[
+						465,
+						470,
+						478
+					]
+				],
+				"mem": [
+					"placed"
+				]
+			},
+			{
+				"phase": "done",
+				"title": "Checkout in one sentence",
+				"text": "<b>Validate → re-check stock → reduce stock → save with priceSummary() → empty the cart → 201.<\/b> Every \"no\" on the way is a status code with a message you can assert.",
+				"set": {
+					"spec": "done",
+					"page": "finished",
+					"appjs": "finished",
+					"routes": "finished",
+					"auth": "finished",
+					"rules": "finished",
+					"price": "finished",
+					"errors": "finished",
+					"server": "alive"
+				},
+				"edges": [],
+				"code": [
+					"srvOrders",
+					[
+						364,
+						407
+					]
+				],
+				"mem": [
+					"placed",
+					"cancel"
+				]
+			}
+		]
+	}
+];
+
+const STATUS = {
+	idle: '', unused: 'not used', running: 'setting up…', used: 'in use', busy: 'working', alive: 'ready',
+	finished: '✓ done', error: 'error', done: '✓ passed',
+};
+
+
+// ===================================================================================
+// 5. RENDERING
+// ===================================================================================
+const $ = (id) => document.getElementById(id);
+const svgNS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => {
+	const node = document.createElementNS(svgNS, tag);
+	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+	if (parent) parent.appendChild(node);
+	return node;
+};
+const escapeHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const nodeH = (n) => n.h ?? H;
+
+// Left-to-right curve. Tall nodes (spec, server) connect at the other node's height.
+function edgePath(fromId, toId) {
+	const a = NODES[fromId], b = NODES[toId];
+	const x1 = a.x + a.w / 2, x2 = b.x - b.w / 2 - 4;
+	const y1 = fromId === 'spec' ? b.y : a.y;
+	const y2 = toId === 'server' ? a.y : b.y;
+	const mx = (x1 + x2) / 2;
+	return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+}
+
+const EDGE_D = {};
+function drawGraph() {
+	for (const [from, to, kind, d] of EDGES) {
+		const id = `${from}>${to}`;
+		// An optional 4th value is a custom SVG path, for edges that don't run left to right.
+		EDGE_D[id] = d ?? edgePath(from, to);
+		el('path', { d: EDGE_D[id], class: `edge ${kind}`, id: `e-${id}`, 'marker-end': 'url(#arrow)' }, $('edges'));
+	}
+	for (const [id, n] of Object.entries(NODES)) {
+		const h = nodeH(n);
+		const g = el('g', { class: `node k-${n.kind} s-idle`, id: `n-${id}`, transform: `translate(${n.x},${n.y})` }, $('nodes'));
+		el('rect', { x: -n.w / 2, y: -h / 2, width: n.w, height: h, rx: 12 }, g);
+		if (n.badge) el('text', { class: 'badge', y: -h / 2 - 6 }, g).textContent = n.badge;
+		const ty = n.h ? -8 : -4;
+		el('text', { class: 'title', y: ty }, g).textContent = n.label;
+		el('text', { class: 'sub', y: ty + 17 }, g).textContent = n.sub;
+		el('text', { class: 'status', y: h / 2 + 15 }, g);
+	}
+}
+
+function highlight(line) {
+	const re = /(\/\/.*$)|('(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*")|\b(await|async|const|let|export|import|from|new|return|function|class|constructor|private|readonly|this|for|of|type|test|expect)\b/g;
+	let out = '', last = 0, m;
+	while ((m = re.exec(line))) {
+		out += escapeHtml(line.slice(last, m.index));
+		const cls = m[1] ? 'tok-c' : m[2] ? 'tok-s' : 'tok-k';
+		out += `<span class="${cls}">${escapeHtml(m[0])}</span>`;
+		last = re.lastIndex;
+	}
+	return out + escapeHtml(line.slice(last));
+}
+
+function renderCode([key, hl], err = []) {
+	const snip = CODE[key];
+	const rows = snip.numbered ?? snip.lines.map((t, i) => [snip.start + i, t]);
+	const parts = snip.file.split('/');
+	$('file').innerHTML = parts.length > 1
+		? `${escapeHtml(parts.slice(0, -1).join('/'))}/<b>${escapeHtml(parts.at(-1))}</b>` : `<b>${escapeHtml(snip.file)}</b>`;
+	$('code').innerHTML = rows.map(([n, t]) =>
+		`<span class="l${hl.includes(n) ? ' hl' : ''}${err.includes(n) ? ' err' : ''}"><span class="n">${n}</span>${highlight(t)}</span>`).join('');
+	// Scroll inside the code box only; scrollIntoView would also scroll the whole page.
+	const first = $('code').querySelector('.hl, .err');
+	if (first) $('code').scrollTop = Math.max(0, first.offsetTop - 40);
+}
+
+function renderMemory(mem, hl, prevMem) {
+	if (!mem.length) { $('memory').innerHTML = `<span class="empty">${MEMORY_EMPTY}</span>`; return; }
+	$('memory').innerHTML = mem.map((id) => {
+		const s = SCOPES[id];
+		const on = (name) => (hl.includes(`${id}.${name}`) ? ' hl' : '');
+		const vars = s.vars.map(([name, desc]) =>
+			`<span class="v${on(name)}">${name}</span><span class="d${on(name)}${s.override?.includes(name) ? ' ovr' : ''}">${escapeHtml(desc)}</span>`).join('');
+		const pub = s.returns
+			? `<div class="pub">${s.pubLabel ?? 'public (returned):'} ${s.returns.map((r) => `<span class="pill${on(r)}">${r}</span>`).join('')}</div>` : '';
+		const label = s.label ?? 'fields';
+		return `<div class="scope k-${s.kind}${prevMem.includes(id) ? ' kept' : ''}"><div class="scope-h">${escapeHtml(s.title)}<small>${s.note} · ${label}</small></div><div class="vars">${vars}</div>${pub}</div>`;
+	}).join('');
+}
+
+// ===================================================================================
+// 6. STATE MACHINE: replay steps 0..i so "back" and jumping always produce the right state
+// ===================================================================================
+let flow = FLOWS[0], index = 0, playing = false, timer = null, prevMem = [];
+const speed = () => Number($('speed').value);
+
+function stateAt(i) {
+	const nodes = Object.fromEntries(Object.keys(NODES).map((k) => [k, 'idle']));
+	let mem = [];
+	for (let s = 0; s <= i; s++) {
+		for (const k in nodes) {
+			if (nodes[k] === 'running') nodes[k] = FINISHING.includes(NODES[k].kind) ? 'finished' : 'alive';
+			if ((nodes[k] === 'used' || nodes[k] === 'busy') && k !== 'spec') nodes[k] = 'alive';
+		}
+		Object.assign(nodes, flow.steps[s].set);
+		if (flow.steps[s].mem) mem = flow.steps[s].mem;
+	}
+	return { nodes, mem };
+}
+
+let animToken = 0;
+function animateEdges(specs) {
+	const g = $('anims');
+	g.innerHTML = '';
+	const token = ++animToken;
+	const dur = 900 / speed();
+	specs.forEach(([edgeId, kind, reverse = false, temp = false], i) => {
+		const path = el('path', { d: temp ? TEMP[edgeId] : EDGE_D[edgeId], class: `anim ${kind}` }, g);
+		const len = path.getTotalLength();
+		path.style.strokeDasharray = `${len} ${len}`;
+		path.style.strokeDashoffset = len;
+		path.style.opacity = 0;
+		const dot = el('circle', { r: 6, class: `dot anim ${kind}`, fill: 'currentColor', opacity: 0 }, g);
+		const start = performance.now() + i * dur * 0.55;
+		const tick = (now) => {
+			if (token !== animToken) return;
+			const t = Math.min(1, Math.max(0, (now - start) / dur));
+			if (now >= start) {
+				const eased = 1 - Math.pow(1 - t, 3);
+				path.style.opacity = 1;
+				path.style.strokeDashoffset = len * (1 - eased);
+				const p = path.getPointAtLength(reverse ? len * (1 - eased) : len * eased);
+				dot.setAttribute('opacity', t < 1 ? 1 : 0);
+				dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+			}
+			if (t < 1) requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+	return specs.length ? dur * (1 + 0.55 * (specs.length - 1)) : 0;
+}
+
+function render() {
+	const step = flow.steps[index];
+	const { nodes, mem } = stateAt(index);
+
+	for (const [id, state] of Object.entries(nodes)) {
+		const g = $(`n-${id}`);
+		g.setAttribute('class', `node k-${NODES[id].kind} s-${state}`);
+		g.querySelector('.status').textContent = step.status?.[id] ?? STATUS[state] ?? '';
+	}
+	for (const [from, to] of EDGES) {
+		const id = `${from}>${to}`;
+		$(`e-${id}`).classList.toggle('in-flow', flow.edges.includes(id));
+	}
+
+	const [phaseName, phaseColor] = PHASES[step.phase];
+	$('now').innerHTML = `<h2>What happens now</h2><span class="phase" style="background:${phaseColor}">${phaseName}</span>
+		<div class="text"><h3>${index + 1}. ${step.title}</h3><p>${step.text}</p></div>`;
+	renderCode(step.code, step.err);
+	renderMemory(mem, step.hl ?? [], prevMem);
+	prevMem = mem;
+
+	$('counter').textContent = `${index + 1} / ${flow.steps.length}`;
+	[...$('progress').children].forEach((d, i) => d.className = i < index ? 'past' : i === index ? 'current' : '');
+	[...$('timeline').children].forEach((li, i) => li.className = i < index ? 'past' : i === index ? 'current' : '');
+	const li = $('timeline').children[index];
+	$('timeline').scrollTop = Math.max(0, li.offsetTop - $('timeline').clientHeight / 2);
+
+	return animateEdges(step.edges);
+}
+
+function buildFlowUi() {
+	$('progress').innerHTML = flow.steps.map((s) => `<div style="background:${PHASES[s.phase][1]}" title="${PHASES[s.phase][0]}"></div>`).join('');
+	[...$('progress').children].forEach((d, i) => d.onclick = () => go(i));
+	$('timeline').innerHTML = flow.steps.map((s, i) =>
+		`<li><span class="num">${i + 1}</span><span class="pd" style="background:${PHASES[s.phase][1]}"></span><span>${escapeHtml(s.title)}</span></li>`).join('');
+	[...$('timeline').children].forEach((li, i) => li.onclick = () => go(i));
+	document.querySelectorAll('.flow-btn').forEach((b) => b.classList.toggle('active', b.dataset.id === flow.id));
+}
+
+function selectFlow(i) { stop(); flow = FLOWS[i]; index = 0; prevMem = []; buildFlowUi(); render(); }
+function go(i) { stop(); index = Math.max(0, Math.min(flow.steps.length - 1, i)); render(); }
+
+function schedule(animTime) {
+	clearTimeout(timer);
+	if (!playing) return;
+	timer = setTimeout(() => {
+		if (index >= flow.steps.length - 1) return stop();
+		index++;
+		schedule(render());
+	}, Math.max(animTime + 900 / speed(), 2800 / speed()));
+}
+function play() {
+	if (index >= flow.steps.length - 1) { index = 0; prevMem = []; }
+	playing = true; $('play').textContent = '⏸ Pause';
+	schedule(render());
+}
+function stop() { playing = false; clearTimeout(timer); $('play').textContent = '▶ Play'; }
+
+// ===================================================================================
+// 7. WIRING
+// ===================================================================================
+$('flows').innerHTML = FLOWS.map((f, i) => `<button class="flow-btn" data-id="${f.id}" data-i="${i}">${f.name}<small>${f.hint}</small></button>`).join('');
+document.querySelectorAll('.flow-btn').forEach((b) => b.onclick = () => selectFlow(Number(b.dataset.i)));
+$('play').onclick = () => (playing ? stop() : play());
+$('next').onclick = () => go(index + 1);
+$('prev').onclick = () => go(index - 1);
+$('reset').onclick = () => { prevMem = []; go(0); };
+document.addEventListener('keydown', (e) => {
+	if (e.target.tagName === 'SELECT') return;
+	// Let Space/Enter toggle the focused intro panel instead of starting the animation.
+	if (e.target.tagName === 'SUMMARY' && (e.key === ' ' || e.key === 'Enter')) return;
+	if (e.key === 'i' || e.key === 'I') { $('intro').open = !$('intro').open; return; }
+	if (e.key === 'ArrowRight') go(index + 1);
+	else if (e.key === 'ArrowLeft') go(index - 1);
+	else if (e.key === 'Home') { prevMem = []; go(0); }
+	else if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); }
+	else if (/^[1-9]$/.test(e.key) && Number(e.key) <= FLOWS.length) selectFlow(Number(e.key) - 1);
+});
+
+drawGraph();
+selectFlow(0);
+</script>
+</body>
+</html>

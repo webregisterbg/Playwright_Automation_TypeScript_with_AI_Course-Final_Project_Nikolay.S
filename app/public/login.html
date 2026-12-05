@@ -1,0 +1,46 @@
+<!-- DEVELOPMENT: Login page. After login the user is sent to ?returnTo= or to the catalog. -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Log in | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>Log in</h1>
+		<p id="message" role="status" hidden></p>
+		<form id="login-form" class="stacked" novalidate>
+			<label>Email <input type="email" name="email" autocomplete="username" /></label>
+			<label>Password <input type="password" name="password" autocomplete="current-password" /></label>
+			<button type="submit">Log in</button>
+		</form>
+		<p>No account yet? <a href="/register">Create one</a></p>
+	</main>
+
+	<script type="module">
+		import { api, session, showMessage } from '/app.js';
+
+		const params = new URLSearchParams(location.search);
+		if (params.has('loggedOut')) showMessage('You have been logged out');
+		if (params.has('registered')) showMessage('Account created. You can log in now.');
+
+		document.getElementById('login-form').addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = event.target;
+			try {
+				const { token, user } = await api('POST', '/api/auth/login', {
+					email: form.email.value,
+					password: form.password.value,
+				});
+				session.save(token, user);
+				const returnTo = params.get('returnTo');
+				location.href = returnTo?.startsWith('/') ? returnTo : '/';
+			} catch (error) {
+				showMessage(error.message, 'error');
+			}
+		});
+	</script>
+</body>
+</html>

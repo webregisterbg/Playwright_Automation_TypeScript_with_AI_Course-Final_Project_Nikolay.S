@@ -1,0 +1,106 @@
+<!-- DEVELOPMENT: Admin page - add, restock and delete books. Customers see "Access denied". -->
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Admin | BookNest</title>
+	<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+	<main>
+		<h1>Manage books</h1>
+		<p id="message" role="status" hidden></p>
+		<div id="admin"></div>
+	</main>
+
+	<script type="module">
+		import { api, session, requireLogin, formatPrice, escapeHtml, showMessage } from '/app.js';
+
+		const container = document.getElementById('admin');
+
+		async function renderBooks() {
+			const books = await api('GET', '/api/books');
+			document.getElementById('admin-books').innerHTML = books.map((book) => `
+				<tr data-testid="admin-book-row" data-book-id="${book.id}">
+					<td>${escapeHtml(book.title)}</td>
+					<td>${escapeHtml(book.author)}</td>
+					<td>${formatPrice(book.price)}</td>
+					<td><input type="number" min="0" value="${book.stock}" aria-label="Stock for ${escapeHtml(book.title)}" data-stock="${book.id}" /></td>
+					<td><button type="button" class="danger" data-delete="${book.id}" aria-label="Delete ${escapeHtml(book.title)}">Delete</button></td>
+				</tr>`).join('');
+		}
+
+		async function start() {
+			if (session.user?.role !== 'admin') {
+				container.innerHTML = '<p class="message error" data-testid="access-denied">Access denied. Only administrators can manage books.</p>';
+				return;
+			}
+			const genres = await api('GET', '/api/genres');
+			container.innerHTML = `
+				<h2>Add a book</h2>
+				<form id="book-form" class="stacked" novalidate>
+					<label>Title <input type="text" name="title" /></label>
+					<label>Author <input type="text" name="author" /></label>
+					<label>Genre
+						<select name="genre"><option value="">Choose a genre</option>${genres.map((g) => `<option>${g}</option>`).join('')}</select>
+					</label>
+					<label>Price (€) <input type="number" name="price" step="0.01" min="0" /></label>
+					<label>Stock <input type="number" name="stock" min="0" /></label>
+					<label>Description <textarea name="description" rows="3"></textarea></label>
+					<button type="submit">Add book</button>
+				</form>
+				<h2>All books</h2>
+				<table aria-label="All books">
+					<thead><tr><th>Title</th><th>Author</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+					<tbody id="admin-books"></tbody>
+				</table>`;
+
+			container.querySelector('#book-form').addEventListener('submit', async (event) => {
+				event.preventDefault();
+				const form = event.target;
+				try {
+					const book = await api('POST', '/api/books', {
+						title: form.title.value,
+						author: form.author.value,
+						genre: form.genre.value,
+						price: form.price.value === '' ? undefined : Number(form.price.value),
+						stock: form.stock.value === '' ? undefined : Number(form.stock.value),
+						description: form.description.value,
+					});
+					form.reset();
+					showMessage(`Book "${book.title}" was added`);
+					await renderBooks();
+				} catch (error) {
+					showMessage(error.message, 'error');
+				}
+			});
+
+			container.addEventListener('change', async (event) => {
+				const input = event.target.closest('input[data-stock]');
+				if (!input) return;
+				try {
+					const book = await api('PATCH', `/api/books/${input.dataset.stock}`, { stock: Number(input.value) });
+					showMessage(`Stock for "${book.title}" is now ${book.stock}`);
+				} catch (error) {
+					showMessage(error.message, 'error');
+				}
+			});
+
+			container.addEventListener('click', async (event) => {
+				const button = event.target.closest('button[data-delete]');
+				if (!button) return;
+				const title = button.closest('tr').querySelector('td').textContent;
+				if (!confirm(`Delete "${title}"?`)) return;
+				await api('DELETE', `/api/books/${button.dataset.delete}`);
+				showMessage(`Book "${title}" was deleted`);
+				await renderBooks();
+			});
+
+			await renderBooks();
+		}
+
+		if (requireLogin()) await start();
+	</script>
+</body>
+</html>
