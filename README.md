@@ -1,272 +1,187 @@
-# Final project: test automation framework for BookNest
+# BookNest test framework
 
-At the end of the course you build a **complete Playwright + TypeScript test setup** for a
-real-looking web application: an online bookstore called **BookNest**. The app has a
-frontend and a REST API. It runs locally and needs no internet, database or extra packages.
+A Playwright + TypeScript framework for the BookNest online bookstore (`app/`). It covers every business case of the course assignment (A1–G5) with UI tests, API tests or both. It adds edge-case, security and performance tests on top.
 
-You decide **how** to test it. This document describes **what** the application does and
-**which business cases** matter. It does not give step-by-step test scripts. Turning business
-cases into good, reliable tests is the job.
-
-> 📏 Grading is described in [GRADING.md](./GRADING.md) (100 points). Read it **before**
-> you start. Plain tests that work earn a pass, but the top grades go to a scalable framework.
-
-**See how the app works inside:** open [booknest-flow.html](booknest-flow.html) in a browser (no server
-needed). It is an animated walkthrough of three flows: login and session, cart and prices, checkout and
-orders. It shows the real code from `app/` and explains the app, not the tests you have to write.
+The application (`app/`) is copied unchanged from the course final project (`lectures/07-final-project/`); the requirements and grading are documented there. The application code was not modified.
 
 ---
 
-## 1. Start the application
+## 1. Quick start
 
-From the repository root:
+Requirements: Node.js 20.11 or newer, and Google Chrome (or install it with Playwright, see below).
 
 ```bash
-npm install                 # once, if you have not done it yet
-npm run start:final         # BookNest on http://localhost:3003
+npm ci                                   # install the exact dependency versions
+npx playwright install chrome firefox    # browsers (skip what is already installed)
+npx tsc --noEmit -p .                    # type check the whole framework
+npm run test:final                       # starts BookNest automatically and runs everything
+npx playwright show-report               # open the HTML report
 ```
 
-Open <http://localhost:3003> in the browser. Stop the server with `Ctrl+C`.
+Playwright starts the app itself (`webServer` in `playwright.config.ts`), waits for `/api/health`, and stops it when the run ends. Every start resets the in-memory data.
 
-- A different port: `PORT=4000 npm run start:final`
-- Health check: `GET http://localhost:3003/api/health` returns `{ "status": "ok" }`
-- **All data lives in memory and is reset every time the server restarts.**
-- Your Playwright config should start the app automatically with
-  [`webServer`](https://playwright.dev/docs/test-webserver). The command is
-  `node app/server.mjs`, run from this folder. See Lectures 5 and 6 for examples.
+## 2. Running tests
 
-### Demo accounts
+| Goal | Command |
+|---|---|
+| Everything (api + performance + chrome + firefox) | `npm run test:final` |
+| UI tests in Google Chrome only | `npm run test:chrome` |
+| UI tests in Firefox only | `npm run test:firefox` |
+| API tests only (no browser, run once) | `npm run test:api` |
+| Performance tests | `npm run test:performance` |
+| Security tests (API + UI) | `npm run test:security` |
+| Edge-case tests | `npm run test:edge` |
+| Smoke subset | `npx playwright test --grep @smoke` |
+| CI-style split into 2 shards | `npm run test:shard1` and `npm run test:shard2` |
+| One file / one test | `npx playwright test tests/ui/cart.spec.ts` / `npx playwright test -g "C2"` |
+| Watch the browser | `npm run test:headed` |
+| Step through with the inspector | `npm run test:debug -- tests/ui/checkout.spec.ts` |
+| Playwright UI mode | `npm run test:ui-mode` |
+| List tests without running them | `npx playwright test --list` |
+| Stress the isolation | `npx playwright test --workers=4 --repeat-each=3` |
 
-| Role     | Email                    | Password       |
-| -------- | ------------------------ | -------------- |
-| Admin    | `admin@booknest.test`    | `Admin123!`    |
-| Customer | `customer@booknest.test` | `Customer123!` |
+**Environment variables** (all optional, read only in `config/env.ts`):
 
-You can register as many new customers as you need, through the UI or the API.
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3003` | Port of the local BookNest server |
+| `BASE_URL` | `http://localhost:$PORT` | Test an already running server (then Playwright does not start one) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the demo admin of BookNest | Admin account used by the tests |
+| `PERF_API_MEDIAN_MS`, `PERF_API_P95_MS`, `PERF_CONCURRENT_BATCH_MS`, `PERF_PAGE_DCL_MS`, `PERF_CATALOG_READY_MS` | 300 / 1000 / 5000 / 3000 / 5000 | Performance budgets |
+| `CI` | unset | Turns on `forbidOnly`, 2 retries, 2 workers and the blob reporter |
 
----
+PowerShell syntax for variables: `$env:PORT = '4000'; npm run test:final`.
 
-## 2. What the application has
+## 3. Project structure
 
-### Pages
-
-| URL           | Who            | What it does                                                                                    |
-| ------------- | -------------- | ----------------------------------------------------------------------------------------------- |
-| `/`           | everyone       | Catalog: search by title/author, filter by genre, sort, "Add to cart". Filters are kept in the URL (`/?genre=Fantasy&sort=price-asc`). |
-| `/books/:id`  | everyone       | Book details: description, price, stock, choose a quantity, add to cart.                       |
-| `/register`   | guests         | Create a customer account.                                                                      |
-| `/login`      | guests         | Log in. Supports `?returnTo=/some/page` to go back after login.                                |
-| `/cart`       | logged in      | Change quantities, remove books, see subtotal, shipping, total and a free-shipping hint.       |
-| `/checkout`   | logged in      | Shipping details, optional promo code, place the order.                                         |
-| `/orders`     | logged in      | "My orders" history with status.                                                                 |
-| `/orders/:id` | logged in      | Order details and confirmation. A `placed` order can be cancelled.                              |
-| `/admin`      | admin          | Add books, change stock, delete books. Customers see "Access denied".                            |
-
-The catalog enables its search, genre and sort controls after loading the genres and restoring
-the filters from the URL.
-
-The header on every page shows the cart badge (number of items), the logged-in user's name
-and a "Log out" button.
-
-> Guests who open a "logged in" page are redirected to `/login?returnTo=...`.
-> The session token is stored in `localStorage`, so Playwright's
-> [`storageState`](https://playwright.dev/docs/auth) can save and reuse a login.
-
-### Business rules
-
-| Area         | Rule                                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| Registration | Name has at least 2 characters. Email must be valid. Password has at least 8 characters **and** a number. An email can be registered only once (case-insensitive). |
-| Login        | Wrong email or password shows "Invalid email or password". Logging out makes the old token invalid.       |
-| Catalog      | 6 genres: Fiction, Fantasy, Science, History, Technology, Kids. Books with stock 0 show "Out of stock" and cannot be added. |
-| Cart         | Quantity per book: 1 to 10. You cannot add more than the available stock. Adding the same book again increases its quantity. |
-| Pricing      | Shipping is **€4.99**. It is **free** when subtotal minus discount is **€50.00 or more**. An empty cart has no shipping. |
-| Promo codes  | `WELCOME10` = 10% off, `BOOKWORM20` = 20% off (case-insensitive). Unknown codes are rejected. The discount is rounded to the cent. |
-| Checkout     | Full name, address and city are required. Postcode is exactly 4 digits. An empty cart cannot be ordered. Stock is checked again and reduced on order. The cart is emptied after the order. |
-| Orders       | Customers see only their own orders. Another customer's order returns "not found". A `placed` order can be cancelled once, and its books go back into stock. |
-| Admin        | Only admins can create, update or delete books. Title, author, genre, price > 0 and stock ≥ 0 are validated. |
-
-### API reference
-
-Send JSON objects as request bodies where required. Malformed JSON or a non-object body
-returns `400` on endpoints that read a body. Errors look like `{ "error": "message" }`.
-Protected endpoints need the header `Authorization: Bearer <token>`. You get the token from
-`POST /api/auth/login`.
-
-| Method   | Endpoint                     | Auth     | Success                    | Typical errors   |
-| -------- | ---------------------------- | -------- | -------------------------- | ---------------- |
-| `GET`    | `/api/health`                | -        | 200 `{ status }`           |                  |
-| `POST`   | `/api/auth/register`         | -        | 201 user (no password)     | 400, 409         |
-| `POST`   | `/api/auth/login`            | -        | 200 `{ token, user }`      | 400, 401         |
-| `POST`   | `/api/auth/logout`           | user     | 204                        | 401              |
-| `GET`    | `/api/auth/me`               | user     | 200 user                   | 401              |
-| `GET`    | `/api/genres`                | -        | 200 `string[]`             |                  |
-| `GET`    | `/api/books?search=&genre=&sort=` | -   | 200 `Book[]`               | 400 (bad `sort`) |
-| `GET`    | `/api/books/:id`             | -        | 200 `Book`                 | 404              |
-| `POST`   | `/api/books`                 | admin    | 201 `Book` + `Location`    | 400, 401, 403    |
-| `PATCH`  | `/api/books/:id`             | admin    | 200 `Book`                 | 400, 401, 403, 404 |
-| `DELETE` | `/api/books/:id`             | admin    | 204                        | 401, 403, 404    |
-| `GET`    | `/api/promo/:code`           | -        | 200 `{ code, percent }`    | 404              |
-| `GET`    | `/api/cart?promo=`           | user     | 200 `Cart`                 | 400, 401         |
-| `POST`   | `/api/cart/items`            | user     | 201 `Cart`                 | 400, 401, 404, 409 (stock) |
-| `PATCH`  | `/api/cart/items/:bookId`    | user     | 200 `Cart`                 | 400, 404, 409    |
-| `DELETE` | `/api/cart/items/:bookId`    | user     | 200 `Cart`                 | 404              |
-| `POST`   | `/api/orders`                | user     | 201 `Order` + `Location`   | 400, 401, 409    |
-| `GET`    | `/api/orders`                | user     | 200 `Order[]` (newest first) | 401            |
-| `GET`    | `/api/orders/:id`            | user     | 200 `Order`                | 401, 404         |
-| `POST`   | `/api/orders/:id/cancel`     | user     | 200 `Order`                | 404, 409         |
-
-`sort` values: `title` (default), `price-asc`, `price-desc`, `rating`.
-
-Registration returns the new user without a `Location` header. There is no `/api/users/:id`
-endpoint; log in as the new user and call `/api/auth/me` to fetch that profile.
-For orders, `shipping` must be a JSON object containing the address fields.
-
-<details>
-<summary>Example bodies</summary>
-
-```jsonc
-// POST /api/auth/register
-{ "name": "Maria Ivanova", "email": "maria@example.com", "password": "Secret123" }
-
-// POST /api/books  (admin)
-{ "title": "My Book", "author": "Me", "genre": "Kids", "price": 9.99, "stock": 5, "description": "optional" }
-
-// POST /api/cart/items
-{ "bookId": 4, "quantity": 2 }
-
-// POST /api/orders
-{ "promoCode": "WELCOME10", "shipping": { "fullName": "Maria Ivanova", "address": "1 Vitosha Blvd", "city": "Sofia", "postcode": "1000" } }
-
-// Book
-{ "id": 4, "title": "Dragons of the North", "author": "K. L. Storm", "genre": "Fantasy",
-  "price": 18, "stock": 30, "inStock": true, "rating": 4.8, "description": "..." }
-
-// Cart (Order has the same price fields plus id, status, createdAt, shippingAddress, promoCode)
-{ "items": [{ "bookId": 4, "title": "...", "price": 18, "quantity": 2, "lineTotal": 36 }],
-  "itemCount": 2, "subtotal": 36, "discountPercent": 0, "discount": 0, "shipping": 4.99, "total": 40.99 }
+```
+config/env.ts            URLs, port, admin account and performance budgets: the ONLY place for them
+utils/money.ts           cents <-> "€x.yy" (expected money values are computed in whole cents)
+test-data/               business rules and data-driven tables (with explicit expected values)
+  business-rules.ts        shipping fee, free-shipping threshold, promo codes, genres, expectedSummary()
+  factories.ts             buildCustomer / buildBook / buildShipping: unique data on every call
+  *-cases.ts, shipping-boundaries.ts   registration, quantity, book, checkout and access-control tables
+api/                     typed API clients (one method per endpoint, every method returns APIResponse)
+  BaseApi.ts               request context + optional Bearer token
+  AuthApi, BooksApi, CartApi, OrdersApi, SystemApi, BookNestApi (all clients of one identity)
+  models.ts, readJson.ts   response types; typed body reader for setup steps
+pages/                   page objects (locators + business actions, no assertions)
+  components/Header.ts     shared header: cart badge, greeting, Log out, nav links
+  BasePage, CatalogPage, BookDetailsPage, LoginPage, RegisterPage, CartPage,
+  CheckoutPage, OrdersPage, OrderDetailsPage, AdminPage
+fixtures/                Playwright fixtures (test.extend)
+  api.fixture.ts           guestApi, admin, customer, createCustomer, books, shop, testData (cleanup)
+  ui.fixture.ts            page objects, signedInCustomer, signedInAdmin, openBrowserAs (second browser)
+  support/                 sessions, TestDataRegistry, BookFactory, ShopHelper
+helpers/                 assertion helpers for API tests, statistics for performance tests, order checks
+tests/
+  api/                     API tests                      -> project "api" (run once)
+  security/*.api.spec.ts   API security tests             -> project "api"
+  security/*.ui.spec.ts    browser security tests         -> projects "chrome" and "firefox"
+  ui/                      UI tests                       -> projects "chrome" and "firefox"
+  performance/             latency, load and page timing  -> project "performance" (run once)
 ```
 
-</details>
+Tests import only from `fixtures`: `import { test, expect } from '../../fixtures';`. A test asks for what it needs, for example `async ({ signedInCustomer, books, shop, cartPage }) => ...`.
 
----
+## 4. How the "Things you will run into" are solved
 
-## 3. Your task
+| Problem | Solution in this framework |
+|---|---|
+| **One shared in-memory server, parallel workers** (`fullyParallel: true`, two browsers at once) | Every test **owns its data**. The `customer` fixture registers a brand-new customer (unique email) for each test. `books.create()` has the admin create fresh books with a unique title, a known price and a known stock. Tests never change seeded books or the demo customer, so no two tests touch the same record. Catalog tests assert **invariants** ("every card is Fantasy", "prices are sorted", "only my book matches"), never global counts. |
+| **Slow setup through the UI** | Only the behaviour under test is clicked. The admin **logs in once per worker** (worker-scoped fixture). Customers log in through the API and the token is **written into the browser's localStorage** exactly where `app.js` keeps it (`signedInCustomer`, `signedInAdmin`, `openBrowserAs`). Carts and orders are prepared with `shop.fillCart()` / `shop.placeOrder()` through the API. The login and register forms are used only by the tests about login and registration. |
+| **Repeated steps and selectors** | Page objects hold every locator (labels, roles, `data-testid`s, `aria-label`s from the app) and business actions such as `checkout.placeOrder(shipping)`. Typed clients hold every endpoint. Fixtures hand both to the tests ready to use, so one UI change means editing one page object. |
+| **Cleanup** | The `testData` registry remembers every book and order a test created. After the test it **first cancels the test's orders that are still `placed`** (which puts the books back in stock), **then deletes the test's books** (which also removes them from every cart). Expected leftovers (409 already cancelled, 404 already deleted, 401 the customer logged out) are tolerated; anything else fails loudly. Customers and orders cannot be deleted through the API, so they are unique per test and disappear when the server restarts. |
+| **Money** | Expected totals are computed in **whole cents**, like the server does (`expectedSummary()` in `test-data/business-rules.ts`, `utils/money.ts`), or written out explicitly in the data tables (`€54.98`, `€44.99`). Money is asserted exactly; floating point is never compared. |
+| **Native `confirm()` dialogs** | Handled on purpose inside the page objects (`orderPage.cancelOrder({ confirm })`, `adminPage.deleteBook(title, { confirm })`). They return the dialog text, so tests check what the user was asked. Separate tests **dismiss** the dialogs and check that nothing changed. |
+| **Waiting** | Only web-first assertions and `expect.poll`; no fixed sleeps. Catalog actions wait for their own `/api/books` response, so an old "N books found" text is never mistaken for the new result. |
 
-Build a test automation project for BookNest that:
+## 5. Business-case coverage
 
-1. Has **at least 7 UI tests** and **at least 3 API tests**. Every test passes.
-2. Runs the UI tests on **Chrome and Firefox** as separate Playwright projects.
-3. Runs **in parallel**. Tests must not depend on each other or on the order they run in.
-4. Can be split into **2 shards** (`--shard=1/2` and `--shard=2/2`), and both shards pass.
-5. Starts the app by itself through `webServer` (nobody should have to start the server by hand).
-6. Has a short **README** for your solution: how to install, how to run (all browsers, one
-   browser, shards), the project structure and which business cases you covered.
+UI tests run in **chrome** and **firefox**; API tests run once. The test titles start with the case ID, so `npx playwright test -g "D4"` runs everything for one case.
 
-### Rules
+| ID | Covered by |
+|---|---|
+| A1 | `ui/accounts`: register in the UI, log in in the UI, header greets by name |
+| A2 | `ui/accounts` (data-driven, 3 cases) · `api/auth` (7 cases, all errors at once, smallest valid values, trimming) |
+| A3 | `ui/accounts` (other letter case) · `api/auth` (same and other letter case, 409) |
+| A4 | `ui/accounts` (message, still logged out, no token stored) · `api/auth` (401, unknown email, missing fields, case-insensitive email, case-sensitive password) |
+| A5 | `ui/accounts` (log out, `/cart` `/orders` `/checkout` go to login, old token rejected) · `api/auth` (204, token dead everywhere, second logout, other sessions survive) |
+| A6 | `ui/accounts` (guest at `/checkout` comes back after login; guest "Add to cart" goes to login) |
+| B1 | `ui/catalog` (part of title, part of author) · `api/books` (case-insensitive, spaces trimmed) |
+| B2 | `ui/catalog` · `api/books` (only that genre, combined with search, unknown genre) |
+| B3 | `ui/catalog` (price both directions) · `api/books` (price-asc, price-desc, rating, default title, invalid sort 400) |
+| B4 | `ui/catalog` ("No books match your search.", "0 books found") |
+| B5 | `ui/catalog` (search + genre + sort restored from the URL, results in the right order) |
+| B6 | `ui/catalog` (badge and disabled buttons on catalog and details page) · `api/books`, `api/cart` (409) |
+| C1 | `ui/cart` (badge counts items; same book again raises the quantity; details page with quantity) · `api/cart` |
+| C2 | `ui/cart` (line total, subtotal, shipping, total exact) · `api/cart` (also: the cart uses the current price) |
+| C3 | `ui/cart` (remove one, remove last -> empty cart, badge 0) · `api/cart` (404 on second remove) |
+| C4 | `ui/cart` ("Only 3 left…", more than 10) · `api/cart` (0, 11, 1.5, "2", -1, 1 and 10 accepted, 6+5, exactly the stock, two steps over stock) |
+| C5 | `ui/cart` (two customers in two browsers) · `api/cart` (A cannot change or remove B's lines) |
+| D1 | `ui/checkout` (end to end, confirmation with items, totals and address) · `api/orders` (201, Location, full body, price frozen, trimming) |
+| D2 | `ui/cart` and `api/cart` (data-driven €49.99 / €50.00 / €50.01: shipping, total and hint) |
+| D3 | `ui/checkout` (lower-case code applied, unknown code rejected) · `api/cart`, `api/orders` (spaces, empty code, rounding of €10.05) |
+| D4 | `ui/checkout` (FREE -> €4.99, total €44.99, order charged the same) · `api/cart` (also: exactly €50.00 after the discount stays free) |
+| D5 | `ui/checkout` (missing name, `12a4`, `12345`; cart kept) · `api/orders` (blank address, missing city, `123`, all at once, not an object, postcode as a number) |
+| D6 | `ui/checkout` (empty cart, stock down, empty-cart checkout) · `api/orders` (stock down, last copy, stock re-checked at checkout -> 409) |
+| E1 | `ui/orders` (newest first with status and total; empty history) · `api/orders` (only my orders) |
+| E2 | `ui/orders` (confirm -> cancelled, stock back; **dismiss** -> still placed) · `api/orders` (also after the book was deleted) |
+| E3 | `ui/orders` (no Cancel button) · `api/orders` (409, stock not restored twice) |
+| E4 | `ui/orders` ("Order not found" in a second browser) · `api/orders`, `security/access-control` (404 on read and cancel, neighbouring ids, admin can read) |
+| F1 | `ui/admin` (admin adds in the UI, a customer in a second browser finds and buys it) · `api/books` |
+| F2 | `ui/admin` (empty title, price 0, stock -1, no genre) · `api/books` (unknown genre, price as text, fractional stock, blank author, empty body, PATCH) |
+| F3 | `ui/admin` (stock 0 in the admin table -> "Out of stock" for the customer) · `api/books` |
+| F4 | `ui/admin` (confirm -> gone from admin, catalog and API; **dismiss** -> kept) · `api/books` (twice, removed from every cart) |
+| F5 | `ui/admin` (customer: Access denied; guest: login; admin: link visible) · `security/access-control` (401 / 403 on create, update, delete) |
+| G1 | `api/*` (status codes, exact response shapes, `Location` headers followed) |
+| G2 | `security/access-control` (no token, forged token, wrong scheme, logged-out token, customer role) · `api/cart`, `api/orders` |
+| G3 | `api/*`, `security/input-handling` (validation messages, malformed JSON, arrays, 409 conflicts) |
+| G4 | `api/books`, `api/cart`, `api/orders`, `security/input-handling` (book, order, cart line, promo, route); `ui/catalog` ("Book not found") |
+| G5 | `security/access-control` (no password in register, login, me, cart or orders) |
 
-- **Do not change anything in [`app/`](./app/).** It is the system under test.
-- Put your work in this folder (`lectures/07-final-project/`), next to `app/`. The
-  structure is up to you. Your config must be `lectures/07-final-project/playwright.config.ts`,
-  so these commands work from the repository root:
+## 6. Security tests (`@security`)
 
-  ```bash
-  npm run test:final                                  # everything
-  npm run test:final -- --project=<your-chrome-project-name>
-  npm run test:final -- --shard=1/2
-  npm run test:final -- --shard=2/2
-  ```
+* **Authentication and authorization:** guests get 401 and customers get 403 on every admin endpoint, and the book stays unchanged. Forged, empty, injected, wrong-scheme and logged-out tokens are rejected. Every login gets a new token.
+* **IDOR:** another customer's order, and the order ids next to mine, return 404 on read and on cancel, with no data in the answer.
+* **Mass assignment:** registering with `role: "admin"` or an `id` still creates a normal customer without admin rights. A book's `id`, `rating` and `inStock` cannot be set by the client.
+* **Data exposure (G5):** no password in any response.
+* **Hostile input:** malformed JSON and non-object bodies get a clean 400 without a stack trace. SQL-like and script-like search values are treated as text. Path traversal (`/..%2Fserver.mjs` and others) never returns server files.
+* **Stored XSS:** script payloads in a book title (catalog, details page, cart, admin) and in a registration name (header) are shown as text and never run.
+* **Open redirect:** an absolute `returnTo` after login is ignored.
 
-- Use TypeScript. `npx tsc --noEmit -p .` must pass.
-- Generated folders (`test-results/`, `playwright-report/`, `.auth/`) must not be committed.
+## 7. Performance tests (`@performance`)
 
----
+* Median and p95 latency of `/api/health`, `/api/books` (with and without filters) and `/api/cart`, from 20 measured calls each.
+* 50 parallel catalog requests: all 200, within the time budget.
+* **No lost updates:** 5 parallel "add 2 copies" requests of one customer give exactly 10.
+* **No overselling:** 5 customers order the last copy at the same moment. Exactly one order succeeds, four get 409, and the stock ends at 0.
+* 10 parallel carts do not reserve stock or affect each other.
+* Catalog page load measured with the browser's Navigation Timing API, and the time a search takes.
 
-## 4. Business cases to cover
+The measurements are attached to each test in the HTML report as JSON. The budgets are deliberately generous because the suite runs fully parallel. Tighten them with the `PERF_*` variables for a dedicated performance run.
 
-Each test should prove one **business case**: an outcome a real user or the business cares
-about. Pick the cases you think give the most value. Cover different areas rather than
-seven variations of the same thing. The IDs help you reference them in your README and test
-titles. You do not need to cover every case.
+## 8. Defects and findings
 
-### A. Accounts and access
-- **A1** A new visitor can create an account and then log in with it.
-- **A2** Registration rejects invalid input (name, email, password rules), and the user sees why.
-- **A3** An email address that is already registered cannot be used again.
-- **A4** Wrong credentials do not log the user in, and the user is told so.
-- **A5** After logging out, the user can no longer reach their cart or orders, and the old session token stops working.
-- **A6** A guest who tries to open a protected page is asked to log in and afterwards lands on the page they wanted.
+Known defects are written as tests marked `test.fail()`. They show as passed while the defect exists. When the defect is fixed, Playwright reports them as failed, as a reminder to remove the mark.
 
-### B. Finding books
-- **B1** Searching by part of a title or an author shows only matching books.
-- **B2** Filtering by genre shows only books of that genre.
-- **B3** Sorting by price or rating orders the results correctly.
-- **B4** A search with no matches tells the user nothing was found.
-- **B5** A link with filters in the URL opens the catalog with those filters applied.
-- **B6** An out-of-stock book is clearly marked and cannot be bought.
+| ID | Severity | Finding | Test |
+|---|---|---|---|
+| **SEC-1** | High | **Open redirect after login.** `login.html` follows any `returnTo` that starts with `/`, so `/login?returnTo=//evil.example/x` sends the user to another site after a real login (a phishing aid). Fix: reject values starting with `//` or `/\`, or resolve with `new URL(returnTo, location.origin)` and require the same origin. | `security/xss-and-redirects.ui.spec.ts` |
+| **BUG-1** | Medium | **A price below one cent is accepted and stored as €0.00.** `validateBook` checks `price > 0`, then `Math.round(price * 100)` stores `0.004` as 0 cents, so the book is free. Fix: validate the rounded cent value (`Math.round(price * 100) >= 1`) and allow at most 2 decimals. | `security/input-handling.api.spec.ts` |
 
-### C. Cart
-- **C1** A customer can add books to the cart, and the cart badge shows the correct number of items.
-- **C2** Changing a quantity updates the line total, the subtotal and the total.
-- **C3** Removing a book updates the cart, and an empty cart says it is empty.
-- **C4** A customer cannot put more copies in the cart than are in stock, or more than the per-book limit.
-- **C5** Each customer has their own cart. One customer's actions do not change another customer's cart.
+Other findings, reported without a test because they are design decisions of the training app:
 
-### D. Checkout and pricing
-- **D1** A customer can buy books end to end and gets an order confirmation with the right items and total.
-- **D2** Shipping is charged below the free-shipping threshold and is free from the threshold upwards. Check both sides of the boundary.
-- **D3** A valid promo code reduces the price, and an invalid one is rejected with a message.
-- **D4** A promo discount can move an order from free shipping back to paid shipping.
-- **D5** Checkout does not accept missing or invalid shipping details.
-- **D6** After a successful order the cart is empty and the stock of the bought books goes down.
+* No security headers (Content-Security-Policy, X-Content-Type-Options, X-Frame-Options).
+* No rate limiting or lockout on `POST /api/auth/login`.
+* The session token is kept in `localStorage` and never expires; any XSS could read it.
+* `POST /api/auth/register` answers 409 for a known email, so it reveals which emails have accounts (login does not).
+* The `Authorization` header is accepted without the `Bearer` prefix (a bare token works).
 
-### E. Orders
-- **E1** A placed order appears in "My orders" with its status and total.
-- **E2** A customer can cancel a placed order, the status changes, and the books go back into stock.
-- **E3** A cancelled order cannot be cancelled again.
-- **E4** A customer cannot see another customer's order.
+## 9. Design decisions
 
-### F. Administration
-- **F1** An admin can add a new book, and customers can then find and buy it.
-- **F2** Adding a book with invalid data is rejected with clear messages.
-- **F3** An admin can set a book's stock to 0, and the catalog then shows it as out of stock.
-- **F4** An admin can delete a book, and it disappears from the catalog.
-- **F5** Customers and guests cannot manage books, in the UI or through the API.
-
-### G. API contract (good candidates for the API tests)
-- **G1** Successful calls return the documented status code and response shape. When a resource has a documented retrieval endpoint (for example, books or orders), it can be fetched after creation.
-- **G2** Protected endpoints return 401 without a token and 403 for the wrong role.
-- **G3** Invalid input returns 400 with a helpful error message. Conflicts return 409.
-- **G4** Unknown resources return 404.
-- **G5** Sensitive data, such as passwords, is never returned by the API.
-
----
-
-## 5. Things you will run into (on purpose)
-
-- **Shared, in-memory data.** All tests talk to one server, and in parallel runs other tests
-  change data at the same time. Counting "all books" or buying the last copy of a seeded book
-  can make tests flaky. How will you keep each test's data independent?
-- **Setting up state through the UI is slow.** Do you need to click through registration
-  and login in every test that is not about registration or login?
-- **The same steps and selectors appear in many tests.** Where should they live, so that
-  one UI change does not mean editing ten tests?
-- **Cleanup.** Delete test books, remove leftover cart items on any reused account, and cancel
-  placed test orders before deleting their books if stock needs to be restored. There is no
-  API to delete accounts or orders. Use a unique customer per test, and leave those records
-  to the server reset.
-- **Prices are money.** Check them exactly, and know where your expected values come from.
-- **Dialogs.** "Cancel order" and "Delete" ask for confirmation with a native `confirm()`.
-
-The lectures already showed tools for each of these problems:
-[Lecture 3](../03-pom/) (POM), [Lecture 4](../04-workshop/PATTERNS.md) (patterns),
-[Lecture 5](../05-api-testing/README.md) (API clients, fixtures, `storageState`, seeding through the API)
-and [Lecture 6](../06-scaling/README.md) (data-driven tests, hooks, projects, parallel and sharding).
-
----
-
-## 6. Submission
-
-1. Work in your own project.
-2. Before you submit, check the self-check list at the end of [GRADING.md](./GRADING.md).
-3. Submit the project as an archive (delete `node_modules` before that) or attach a GitHub link. 
+* **API tests run once, UI tests in two browsers.** Projects are routed by folder and file name (`testMatch` in `playwright.config.ts`). An HTTP request does not depend on the browser, so running API tests twice would only cost time.
+* **Fixtures over hooks.** Everything a test needs (identities, data, page objects, cleanup) is a fixture, created only when the test asks for it and always torn down, even when the test fails.
+* **Assertions live in tests.** Page objects and API clients never assert. `readJson()` throws a descriptive error for failed preconditions, and `helpers/api-assertions.ts` holds reusable test assertions (`expectApiError` checks the status *and* the exact error body).
+* **Data-driven tables with explicit expected values** (`test-data/*-cases.ts`), so one table drives the UI and the API tests of the same rule.
+* **Debugging artefacts on failure only:** trace, video and screenshot are kept for failed tests. CI runs write blob reports that `npx playwright merge-reports` combines.

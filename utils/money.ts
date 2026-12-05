@@ -17,7 +17,7 @@ export function toEuros(cents: number): number {
 }
 
 /**
- * The promo discount in cents, rounded to the nearest cent (half up), as the README specifies:
+ * The promo discount in cents, rounded to the nearest cent (half up), as the assignment README specifies:
  * "The discount is rounded to the cent".
  */
 export function discountCents(subtotalCents: number, percent: number): number {

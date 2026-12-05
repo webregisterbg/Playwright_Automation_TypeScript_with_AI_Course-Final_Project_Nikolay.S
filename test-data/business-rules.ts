@@ -1,4 +1,4 @@
-// The BookNest business rules from README.md (section 2, "Business rules"), written down ONCE.
+// The BookNest business rules from the course assignment README (section 2, "Business rules"), written down ONCE.
 // Expected values in tests are derived from these constants, never copied from the app.
 import { discountCents } from '../utils/money';
 

@@ -32,7 +32,7 @@ export interface Credentials {
 }
 
 /**
- * Accounts that exist on every fresh BookNest server (documented in README.md).
+ * Accounts that exist on every fresh BookNest server (documented in the course assignment README).
  * Customers used by tests are NOT listed here: every test registers its own unique customer.
  */
 export const accounts = {

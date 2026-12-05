@@ -1,4 +1,4 @@
-// Typed request and response models of the BookNest REST API (README.md, "API reference").
+// Typed request and response models of the BookNest REST API (course assignment README, "API reference").
 // Prices in the API are euros with up to 2 decimals (14.99).
 
 export type Role = 'admin' | 'customer';

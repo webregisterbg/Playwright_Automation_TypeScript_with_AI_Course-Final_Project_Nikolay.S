@@ -1,5 +1,5 @@
 // Remembers everything a test created on the shared server and removes it afterwards.
-// Order of cleanup matters (README, "Cleanup"):
+// Order of cleanup matters (course assignment README, "Cleanup"):
 //   1. cancel the test's orders that are still "placed" -> their books go back into stock
 //   2. delete the test's books -> they also disappear from every cart
 // Customers and orders cannot be deleted through the API, so every test uses its own unique
