@@ -79,6 +79,9 @@ export default defineConfig({
 		{
 			name: 'firefox',
 			testMatch: UI_SPECS,
+			// Many Firefox instances at once make Firefox itself unstable (navigation timeouts,
+			// "Protocol error" on context close), so this project gets its own, lower limit.
+			workers: 3,
 			use: { ...devices['Desktop Firefox'] },
 		},
 	],

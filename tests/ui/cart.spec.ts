@@ -4,7 +4,6 @@ import type { Cart } from '../../api/models';
 import { expect, test } from '../../fixtures';
 import { expectJson } from '../../helpers/api-assertions';
 import { expectedSummary } from '../../test-data/business-rules';
-import { QUANTITY_ERROR } from '../../test-data/quantity-cases';
 import { shippingBoundaryCases } from '../../test-data/shipping-boundaries';
 import { formatEuro, toCents } from '../../utils/money';
 
@@ -120,14 +119,24 @@ test.describe('Cart', () => {
 		expect((await shop.getCart(signedInCustomer)).items[0]?.quantity).toBe(1);
 	});
 
-	test('C4 asking for more than 10 copies shows the quantity rule', async ({ signedInCustomer, books, bookPage }) => {
+	// The quantity field has max="10", so the BROWSER blocks the form before any request is sent
+	// (the API rule itself, 400 "Quantity must be ...", is covered in tests/api/cart.spec.ts).
+	test('C4 asking for more than 10 copies is blocked by the form', async ({ page, signedInCustomer, books, bookPage }) => {
 		const book = await books.create({ stock: 50 });
 		await bookPage.goto(book.id);
+		const cartRequests: string[] = [];
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && request.url().includes('/api/cart/items')) cartRequests.push(request.url());
+		});
 
 		await bookPage.addToCart(11);
 
-		await expect(bookPage.message).toHaveText(QUANTITY_ERROR);
+		const validity = await bookPage.quantityValidity();
+		expect(validity).toMatchObject({ valid: false, rangeOverflow: true });
+		expect(validity.message).not.toBe('');
+		await expect(bookPage.message).toBeHidden();
 		await expect(bookPage.header.cartBadge).toHaveText('0');
+		expect(cartRequests).toEqual([]);
 		const cart = await expectJson<Cart>(await signedInCustomer.api.cart.getCart(), 200);
 		expect(cart.items).toEqual([]);
 	});

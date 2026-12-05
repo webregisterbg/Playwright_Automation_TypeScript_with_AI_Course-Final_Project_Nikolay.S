@@ -36,11 +36,15 @@ export abstract class BaseApi {
 		return this.request.delete(path, { headers: this.headers() });
 	}
 
-	/** Sends a body exactly as given (e.g. malformed JSON) for negative and security tests. */
+	/**
+	 * Sends a body byte for byte (e.g. malformed JSON) for negative and security tests.
+	 * A Buffer, not a string: Playwright JSON-encodes a string body when the content type is
+	 * JSON, which would turn '{"broken' into the VALID JSON string "{\"broken".
+	 */
 	protected postRaw(path: string, body: string): Promise<APIResponse> {
 		return this.request.post(path, {
 			headers: this.headers({ 'Content-Type': 'application/json' }),
-			data: body,
+			data: Buffer.from(body, 'utf8'),
 		});
 	}
 }

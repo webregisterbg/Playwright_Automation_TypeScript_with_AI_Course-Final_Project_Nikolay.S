@@ -22,6 +22,15 @@ export class BookDetailsPage extends BasePage {
 		await this.page.goto(`/books/${bookId}`);
 	}
 
+	/** The browser's own (HTML) validation state of the quantity field. */
+	async quantityValidity(): Promise<{ valid: boolean; rangeOverflow: boolean; message: string }> {
+		return this.quantityInput.evaluate((input: HTMLInputElement) => ({
+			valid: input.validity.valid,
+			rangeOverflow: input.validity.rangeOverflow,
+			message: input.validationMessage,
+		}));
+	}
+
 	async addToCart(quantity = 1): Promise<void> {
 		await this.quantityInput.fill(String(quantity));
 		await this.addToCartButton.click();
